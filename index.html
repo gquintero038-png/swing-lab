@@ -77,12 +77,12 @@ body.fs #lstage video{opacity:0;position:absolute;inset:0;max-height:none;width:
 body.fs .fsui{display:flex}body.fs #lstat,body.fs #lcue{display:none}
 .ban{position:absolute;left:0;right:0;top:0;flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;font:700 clamp(40px,10vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--bc,rgba(0,0,0,.6));pointer-events:none;transition:background .2s}
 .ban small{display:block;font:600 clamp(17px,3.8vw,26px)/1.3 Inter,sans-serif;opacity:.92;margin-top:6px}
-.res{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.5);padding:16px}.res.on{display:grid}
-.res .box{background:var(--card);color:var(--ink);border-radius:24px;padding:20px 28px 24px;text-align:center;max-width:560px;width:100%;border-top:12px solid var(--rc,var(--g))}
+.res{position:absolute;left:0;right:0;bottom:150px;display:none;justify-content:center;padding:0 12px;pointer-events:auto}.res.on{display:flex}
+.res .box{background:var(--card);color:var(--ink);border-radius:20px;padding:12px 18px 14px;text-align:center;max-width:520px;width:100%;border-top:10px solid var(--rc,var(--g));box-shadow:0 8px 30px rgba(0,0,0,.45)}
 .res .n{font:600 clamp(18px,4vw,24px) Inter,sans-serif;color:var(--mut)}
-.res .sc{font:700 clamp(72px,21vw,150px)/1 "Barlow Condensed",sans-serif;color:var(--rc,var(--g))}
+.res .sc{font:700 clamp(56px,16vw,110px)/1 "Barlow Condensed",sans-serif;color:var(--rc,var(--g))}
 .res .tp{font:700 clamp(30px,7vw,48px)/1.1 "Barlow Condensed",sans-serif}
-.res .tip{font-size:clamp(19px,4.4vw,28px);font-weight:600;line-height:1.25;margin-top:10px}
+.res .tip{font-size:clamp(17px,4vw,24px);font-weight:600;line-height:1.25;margin-top:10px}
 .fbar{position:absolute;left:0;right:0;bottom:0;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 12px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.65))}
 .fbar{flex-wrap:nowrap}.fbar button{flex:1 1 0;min-width:0;min-height:60px;font-size:17px;padding:0 6px;border-radius:16px;white-space:nowrap}
 #lstage{min-height:420px}#lstage video{max-height:74vh}
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 15:25';
+const APPV='2026-12-05 15:35';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -657,11 +657,29 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  fr.forEach(f=>f.keep=true);cycleSaid={};
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
- let pend=fr.length;const done=()=>{if(--pend===0&&fr.every(f=>f.blob))saveSwing({date:Date.now(),source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F,blobs:fr.map(f=>f.blob)})};
- (async()=>{for(const f of fr){await new Promise(res=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}done();res()},'image/jpeg',.8)}catch(e){done();res()}});await new Promise(r=>setTimeout(r,8))}})();
+ encodeSave(s,fr,{date:Date.now(),source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F});
  swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
+/* background encoding + saving so the camera never stalls */
+const WKSRC=`let db;function open(){return db||(db=new Promise((ok,no)=>{const r=indexedDB.open('swinglab',1);r.onupgradeneeded=()=>r.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+onmessage=async e=>{const {job,meta,bms}=e.data;try{const oc=new OffscreenCanvas(bms[0].width,bms[0].height),g=oc.getContext('2d'),blobs=[];
+for(const b of bms){g.drawImage(b,0,0);b.close();blobs.push(await oc.convertToBlob({type:'image/jpeg',quality:.8}))}
+meta.blobs=blobs;let id=null;try{const d=await open();id=await new Promise((ok,no)=>{const t=d.transaction('swings','readwrite'),q=t.objectStore('swings').add(meta);t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})}catch(err){}
+postMessage({job,id,blobs})}catch(err){postMessage({job,err:String(err)})}}`;
+let WK=null,wkN=0;const wkJobs={};
+try{if(window.Worker&&window.OffscreenCanvas&&OffscreenCanvas.prototype.convertToBlob){WK=new Worker(URL.createObjectURL(new Blob([WKSRC],{type:'text/javascript'})));WK.onmessage=e=>{const cb=wkJobs[e.data.job];delete wkJobs[e.data.job];cb&&cb(e.data)};WK.onerror=()=>{WK=null}}}catch(e){WK=null}
+const idle=ms=>new Promise(r=>setTimeout(r,ms));
+async function encodeSave(s,fr,meta){await idle(400);
+ const release=f=>{f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}};
+ if(WK){try{const bms=[];for(let i=0;i<fr.length;i++){while(LS.m==='swing')await idle(200);bms.push(await createImageBitmap(fr[i].c));if(i%6===5)await idle(0)}
+   const job=++wkN;wkJobs[job]=res=>{if(res.err||!res.blobs){fr.forEach(release);return}res.blobs.forEach((b,i)=>{if(fr[i])fr[i].blob=b});fr.forEach(release);if(res.id!=null)addSaved(Object.assign(meta,{id:res.id,blobs:res.blobs}))};
+   WK.postMessage({job,meta,bms},bms);return}catch(e){}}
+ // fallback: encode slowly on the main thread, only between swings
+ for(const f of fr){while(LS.m==='swing')await idle(200);await new Promise(res=>{try{f.c.toBlob(b=>{f.blob=b;res()},'image/jpeg',.8)}catch(e){res()}});await idle(30)}
+ fr.forEach(release);if(fr.every(f=>f.blob))saveSwing(Object.assign(meta,{blobs:fr.map(f=>f.blob)}))}
+async function addSaved(o){try{const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);const keys=await DB.run('readonly',st=>st.getAllKeys());
+ if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}libDirty=true;if(!$('#p-compare').hidden)renderLib()}catch(e){}}
 function loadSwing(s){cur=s;res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
 function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span><span class="mut">${esc((SA.proMatch(s.res)||{}).name||'')}</span></button>`).join('');
  $$('#lhist [data-h]').forEach(b=>b.onclick=()=>{loadSwing(swings[+b.dataset.h]);$('#lrep').disabled=!cur.fr;openReview(cur)})}
