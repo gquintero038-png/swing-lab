@@ -129,7 +129,9 @@
     }
     // ---- club (only when the shaft was found) ----
     const K = frames.map(f => f.k || null);
-    const kAt = i => { for (const o of [0, 1, -1, 2, -2]) { const k = K[i + o]; if (k && k[2] >= 3) return k; } return null; };
+    const angd = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+    const good = j => { const k = K[j]; if (!k || k[2] < 4) return null; for (const o of [-1, 1, -2, 2]) { const n = K[j + o]; if (n && n[2] >= 3 && angd(n[0], k[0]) < 30) return k; } return null; };
+    const kAt = i => { for (const o of [0, 1, -1, 2, -2]) { const k = good(i + o); if (k) return k; } return null; };
     const dv = k => [Math.cos(k[0] * Math.PI / 180), Math.sin(k[0] * Math.PI / 180)];
     if (K.some(Boolean)) {
       if (view === 'face') {

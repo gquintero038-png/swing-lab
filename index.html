@@ -295,7 +295,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
    <div class="rvst"><canvas id="rvc"></canvas></div>
    <div class="rvctl">
     <input type="range" id="rvr" min="0" max="1" value="0" aria-label="Move through the swing">
-    <div class="row" style="justify-content:space-between"><div class="row"><button id="rvp" aria-label="Previous frame">◀</button><button class="pri" id="rvplay">▶ Slow-mo</button><button id="rvn" aria-label="Next frame">▶</button></div><button id="rvg" aria-pressed="true">Ghost on</button></div>
+    <div class="row" style="justify-content:space-between"><div class="row"><button id="rvp" aria-label="Previous frame">◀</button><button class="pri" id="rvplay">▶ Slow-mo</button><button id="rvn" aria-label="Next frame">▶</button></div><button id="rvg" aria-pressed="false">Ghost off</button></div>
     <div class="row seg" id="rvph" style="margin-top:8px"></div>
     <div class="lg2"><span><i></i>Where you should be</span><span><i class="a"></i>Where you are</span><span><i style="border-top:3px solid #ff8a3d"></i>Club</span><span><i class="g"></i>Ghost = your address pose</span></div>
    </div>
@@ -304,9 +304,9 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js?v=20261205-1605"></script>
+<script src="analysis.js?v=20261205-1820"></script>
 <script>
-const APPV='2026-12-05 18:00';
+const APPV='2026-12-05 18:20';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -615,6 +615,9 @@ function clubFrame(ctx,cw,ch,p,W,H){try{const s=cw/W,g=SA.grip(p),gx=g[0]*s,gy=g
  const dd=ctx.getImageData(x0,y0,w,h).data,G=new Uint8Array(w*h);for(let i=0,j=0;j<G.length;i+=4,j++)G[j]=(dd[i]*77+dd[i+1]*150+dd[i+2]*29)>>8;
  const ex=[13,14].filter(i=>p[i][2]>.3).map(i=>Math.atan2(p[i][1]*s-gy,p[i][0]*s-gx)*180/Math.PI);
  const r=SA.detectClub(G,w,h,gx-x0,gy-y0,T,ex,null);if(!r||r.conf<2.5)return null;return[r.a,Math.round(r.len/s),Math.round(r.conf*10)/10]}catch(e){return null}}
+function goodK(F,i){const q=F[i],k=q&&q.k;if(!k||k[2]<4)return null;const ad=(a,b)=>{const d=Math.abs(((a-b)%360+540)%360-180);return d};
+ for(const o of[-1,1,-2,2]){const n=F[i+o];if(n&&n.k&&n.k[2]>=3&&ad(n.k[0],k[0])<30)return k}return null}
+function clubShown(ph,i){return i<=ph.top+1||i>=ph.fin}
 function shaftPts(p,k,X){const g=SA.grip(p),a=k[0]*Math.PI/180;return[X(g),X([g[0]+Math.cos(a)*k[1],g[1]+Math.sin(a)*k[1]])]}
 async function loop(){if(!lOn)return;
  if(!freeze&&lv.readyState>=2&&lpose&&lv.videoWidth){const t=performance.now()/1000,W=lv.videoWidth,H=lv.videoHeight,cw=Math.min(720,W),cch=Math.round(cw*H/W);
@@ -636,7 +639,7 @@ function drawLive(f,img,trail,lf){const d=DPR(),W=lc.width,H=lc.height;lx.clearR
  if(trail&&trail.length>1&&on('hands')){lx.strokeStyle=CY;lx.lineWidth=3*d;lx.beginPath();trail.map(V).forEach((q,i)=>i?lx.lineTo(...q):lx.moveTo(...q));lx.stroke()}
  BONES.forEach(([x,y,ar])=>ln(p[x],p[y],on(ar)?ACC:'rgba(255,255,255,.6)',on(ar)?4:2));
  lx.fillStyle='#fff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(k=>{lx.beginPath();lx.arc(...p[k],3*d,0,7);lx.fill()});
- if(f.k){const[a0,b0]=shaftPts(f.p,f.k,V);lx.strokeStyle=on('club')?'#ff8a3d':'rgba(255,255,255,.75)';lx.lineWidth=(on('club')?5:3)*d;lx.beginPath();lx.moveTo(...a0);lx.lineTo(...b0);lx.stroke();lx.fillStyle=lx.strokeStyle;lx.beginPath();lx.arc(...b0,6*d,0,7);lx.fill()}
+ if(f.k&&f.k[2]>=4&&LS.m!=='swing'){const[a0,b0]=shaftPts(f.p,f.k,V);lx.strokeStyle=on('club')?'#ff8a3d':'rgba(255,255,255,.75)';lx.lineWidth=(on('club')?5:3)*d;lx.beginPath();lx.moveTo(...a0);lx.lineTo(...b0);lx.stroke();lx.fillStyle=lx.strokeStyle;lx.beginPath();lx.arc(...b0,6*d,0,7);lx.fill()}
  lx.strokeStyle=on('head')?ACC:'rgba(255,255,255,.6)';lx.lineWidth=2*d;lx.beginPath();lx.arc(...p[0],.1*tor*c.s,0,7);lx.stroke();
  if(ref&&on('head')&&(!img||lf)){const out=dst(f.p[0],ref.head)>.13*ref.tor,sw=LS.m==='swing';
   lx.setLineDash([6*d,6*d]);lx.strokeStyle=sw&&out?'#e5484d':'#2fae63';lx.lineWidth=3*d;lx.beginPath();lx.arc(...V(ref.head),.13*ref.tor*c.s,0,7);lx.stroke();lx.setLineDash([]);
@@ -711,7 +714,7 @@ $('#lrep').onclick=async()=>{$('#res').classList.remove('on');const s=cur;if(!s|
 const rc=$('#rvc'),rx=rc.getContext('2d');let RV=null,rvT=0;
 const PH=[['addr','Address','Athletic posture: bend from the hips, arms hanging, weight balanced.'],['back','Backswing','Turn your shoulders around a steady head. Hips turn — they don’t slide.'],['top','Top','Lead arm long, back to the target, weight loaded into the trail side.'],['down','Downswing','Start with the lower body and keep your spine angle as the arms drop.'],['imp','Impact','Hips open and moving toward the target, head steady, chest over the ball.'],['fin','Follow-through','Rotate through to a balanced finish, chest facing the target.']];
 function phaseOf(i,ph){return i<ph.top?(i<=ph.addr?0:1):i===ph.top?2:i<ph.imp?3:i===ph.imp?4:5}
-async function openReview(s){if(!s||!s.fr){return}RV={s,i:s.res.ph.addr,ghost:true,imgs:null};$('#rv').hidden=false;document.body.style.overflow='hidden';
+async function openReview(s){if(!s||!s.fr){return}RV={s,i:s.res.ph.addr,ghost:false,imgs:null};$('#rvg').setAttribute('aria-pressed','false');$('#rvg').textContent='Ghost off';$('#rv').hidden=false;document.body.style.overflow='hidden';
  $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}`;
  const ph=s.res.ph;$('#rvph').innerHTML=[['addr','Address'],['top','Top'],['imp','Impact'],['fin','Finish']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
  $$('#rvph button').forEach(b=>b.onclick=()=>rvGo(ph[b.dataset.k]));
@@ -760,11 +763,9 @@ function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DP
  BONES.forEach(([x,y,ar])=>line(C[x],C[y],bc(ar),4));
  rx.fillStyle='#fff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(q=>{rx.beginPath();rx.arc(...C[q],3.5*d,0,7);rx.fill()});
  if(i>a)rx.setLineDash([]),rx.strokeStyle='#3ad1ff',rx.lineWidth=2*d,rx.beginPath(),S.hands.slice(a,i+1).map(X).forEach((q,j)=>j?rx.lineTo(...q):rx.moveTo(...q)),rx.stroke();
- {const F=s.F,kAt=j=>{for(const o of[0,1,-1,2,-2]){const q=F[j+o];if(q&&q.k&&q.k[2]>=3)return{k:q.k,p:P[j+o]}}return null};
-  if(r.view==='dtl'){const z=kAt(a);if(z){const[g0,h0]=shaftPts(z.p,z.k,X),vx=g0[0]-h0[0],vy=g0[1]-h0[1];line([h0[0]-vx*.3,h0[1]-vy*.3],[h0[0]+vx*2.2,h0[1]+vy*2.2],G,3,[8*d,6*d])}}
-  const tr=[];for(let j=a;j<=i;j++){const q=F[j];if(q&&q.k&&q.k[2]>=3)tr.push(shaftPts(P[j],q.k,X)[1])}
-  if(tr.length>1){rx.strokeStyle='#ff8a3d';rx.lineWidth=2*d;rx.beginPath();tr.forEach((q,j)=>j?rx.lineTo(...q):rx.moveTo(...q));rx.stroke()}
-  const z=kAt(i);if(z){const[g0,h0]=shaftPts(z.p,z.k,X),cc=area.club!=null?col[area.club]:'#ff8a3d';line(g0,h0,cc,5);rx.fillStyle=cc;rx.beginPath();rx.arc(...h0,7*d,0,7);rx.fill()}}
+ {const F=s.F,ph=r.ph;
+  if(r.view==='dtl'){const k0=goodK(F,a);if(k0){const[g0,h0]=shaftPts(P[a],k0,X),vx=g0[0]-h0[0],vy=g0[1]-h0[1];line([h0[0]-vx*.3,h0[1]-vy*.3],[h0[0]+vx*2.2,h0[1]+vy*2.2],G,3,[8*d,6*d])}}
+  const kk=clubShown(ph,i)?goodK(F,i):null;if(kk){const[g0,h0]=shaftPts(P[i],kk,X),cc=area.club!=null?col[area.club]:'#ff8a3d';line(g0,h0,cc,5);rx.fillStyle=cc;rx.beginPath();rx.arc(...h0,7*d,0,7);rx.fill()}}
  ck.forEach(c=>{const bad=c.sc<2,cc=col[c.sc];
   if(c.guide==='head'){const h0=X(S.head[a]),h=X(S.head[i]);rx.setLineDash([6*d,5*d]);rx.strokeStyle=G;rx.lineWidth=3*d;rx.beginPath();rx.arc(...h0,.12*tor,0,7);rx.stroke();rx.setLineDash([]);rx.fillStyle=cc;rx.beginPath();rx.arc(...h,6*d,0,7);rx.fill();if(bad)arrow(h,h0,cc)}
   if(c.guide==='hip'||c.guide==='hipT'){const h0=X(S.hip[a]),h=X(S.hip[i]);line([h0[0],h0[1]-.7*tor],[h0[0],h0[1]+.7*tor],G,3,[6*d,5*d]);rx.fillStyle=cc;rx.beginPath();rx.arc(...h,7*d,0,7);rx.fill();if(bad&&c.guide==='hip')arrow(h,[h0[0],h[1]],cc)}
@@ -815,7 +816,7 @@ function drawFrame(cv2,o,i){const im=o.cimgs&&o.cimgs[i],g=cv2.getContext('2d'),
  g.strokeStyle='#3ad1ff';g.lineWidth=2*d;g.beginPath();o.res.S.hands.slice(a,Math.max(a,i)+1).map(X).forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q));g.stroke();
  g.strokeStyle='#f2c230';g.lineWidth=3*d;BONES.forEach(([x,y])=>{g.beginPath();g.moveTo(...P[x]);g.lineTo(...P[y]);g.stroke()});
  g.strokeStyle='#f2c230';g.beginPath();g.arc(...P[0],.1*o.res.torso*k,0,7);g.stroke();
- const fk=o.F[i]&&o.F[i].k;if(fk&&fk[2]>=3){const[a0,b0]=shaftPts(o.res.P[i],fk,X);g.strokeStyle='#ff8a3d';g.lineWidth=4*d;g.beginPath();g.moveTo(...a0);g.lineTo(...b0);g.stroke()}}
+ const fk=clubShown(o.res.ph,i)?goodK(o.F,i):null;if(fk){const[a0,b0]=shaftPts(o.res.P[i],fk,X);g.strokeStyle='#ff8a3d';g.lineWidth=4*d;g.beginPath();g.moveTo(...a0);g.lineTo(...b0);g.stroke()}}
 function cmpDraw(){const u=CMP.u;['a','b'].forEach(k=>{const o=CMP[k],c=$('#cc'+k);if(o)drawFrame(c,o,idxU(o,u));else c.getContext('2d').clearRect(0,0,c.width,c.height)});
  $('#cr').value=Math.round(u*100);const nm=u<.05?'Address':u<1?'Backswing':u<1.05?'Top':u<2?'Downswing':u<2.05?'Impact':u<2.95?'Follow-through':'Finish';$('#cphn').textContent=nm;
  $$('#cph button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.u/100-u)<.03))}
