@@ -1,0 +1,138 @@
+/* Swing analysis from pose landmarks.
+   frames: [{t, p: [[x,y,vis] x33 in video pixels] | null}]
+   opts: {hand:'R'|'L', view:'auto'|'face'|'dtl', phases?:{addr,top,imp,fin}} */
+(function (root) {
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const deg = r => r * 180 / Math.PI;
+  function ang3(a, b, c) {
+    const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+    const d = Math.hypot(...v1) * Math.hypot(...v2) || 1;
+    return deg(Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))));
+  }
+
+  // Fill frames with no detection by linear interpolation between neighbours.
+  function fill(frames) {
+    const P = frames.map(f => f.p), n = P.length;
+    const ok = P.map(p => !!p);
+    if (!ok.some(Boolean)) return null;
+    for (let i = 0; i < n; i++) {
+      if (ok[i]) continue;
+      let a = i - 1; while (a >= 0 && !ok[a]) a--;
+      let b = i + 1; while (b < n && !ok[b]) b++;
+      if (a < 0) P[i] = P[b]; else if (b >= n) P[i] = P[a];
+      else { const w = (i - a) / (b - a); P[i] = P[a].map((q, k) => [q[0] + (P[b][k][0] - q[0]) * w, q[1] + (P[b][k][1] - q[1]) * w, Math.min(q[2], P[b][k][2]) * .5]); }
+    }
+    return P;
+  }
+
+  function series(P) {
+    const hands = P.map(p => mid(p[15], p[16]));
+    const sm = hands.map((h, i) => { const a = hands[Math.max(0, i - 1)], b = hands[Math.min(hands.length - 1, i + 1)]; return [(a[0] + h[0] + b[0]) / 3, (a[1] + h[1] + b[1]) / 3]; });
+    return { hands: sm, head: P.map(p => [p[0][0], p[0][1]]), hip: P.map(p => mid(p[23], p[24])), sh: P.map(p => mid(p[11], p[12])) };
+  }
+
+  function phases(S, ts) {
+    const H = S.hands, n = H.length;
+    if (n < 8) return null;
+    const sp = H.map((h, i) => i ? dist(h, H[i - 1]) / Math.max(1e-3, ts[i] - ts[i - 1]) : 0);
+    const max = Math.max(...sp), thr = .12 * max;
+    let m = sp.indexOf(max);
+    // Impact: lowest hands near the fastest moment.
+    let imp = m;
+    for (let i = Math.max(1, m - 4); i <= Math.min(n - 1, m + 6); i++) if (H[i][1] > H[imp][1]) imp = i;
+    // Top: highest hands before impact.
+    let top = 0;
+    for (let i = 0; i < imp; i++) if (H[i][1] < H[top][1]) top = i;
+    // Address: walk back from the top until the hands are still.
+    let addr = top - 1;
+    while (addr > 0 && !(sp[addr] < thr && sp[addr - 1] < thr)) addr--;
+    addr = Math.max(0, addr);
+    // Refine impact: first frame the hands get back to address height.
+    const back = H[addr][1] - .06 * (H[addr][1] - H[top][1]);
+    for (let i = top + 1; i < n; i++) if (H[i][1] >= back) { if (i <= imp + 3) imp = i; break; }
+    // Finish: first still moment after impact.
+    let fin = imp + 1;
+    while (fin < n - 1 && !(sp[fin] < thr && sp[fin + 1] < thr)) fin++;
+    fin = Math.min(n - 1, fin);
+    const ok = addr < top && top < imp && imp <= fin;
+    return { addr, top, imp, fin, ok };
+  }
+
+  const grade = (v, good, okr) => (v >= good[0] && v <= good[1]) ? 2 : (v >= okr[0] && v <= okr[1]) ? 1 : 0;
+  const pct = v => (v > 0 ? '+' : '') + Math.round(v) + '%';
+
+  function run(frames, opts) {
+    const P = fill(frames);
+    if (!P) return { error: 'No golfer was detected. Film the whole body in good light, with nothing in front of you.' };
+    const ts = frames.map(f => f.t), S = series(P);
+    const auto = phases(S, ts);
+    const ph = Object.assign({ fin: P.length - 1 }, auto || {}, opts.phases || {});
+    if (!(ph.addr < ph.top && ph.top < ph.imp)) return { error: 'Couldn’t find a full swing in this clip. Make sure it runs from address to finish and your hands stay in frame.', S, P, ph: auto };
+    const R = opts.hand !== 'L';
+    const L = R ? { s: 11, e: 13, w: 15, h: 23, k: 25, a: 27 } : { s: 12, e: 14, w: 16, h: 24, k: 26, a: 28 };
+    const Tr = R ? { s: 12, h: 24, k: 26, a: 28 } : { s: 11, h: 23, k: 25, a: 27 };
+    const A = P[ph.addr], T = P[ph.top], I = P[ph.imp];
+    const shA = S.sh[ph.addr], hpA = S.hip[ph.addr], torso = dist(shA, hpA) || 1;
+    const shW = dist(A[11], A[12]);
+    const view = opts.view === 'auto' || !opts.view ? (shW / torso > .5 ? 'face' : 'dtl') : opts.view;
+    const nrm = v => v / torso * 100;
+    const vis = (...ix) => ix.every(i => A[i][2] > .3);
+    const tB = ts[ph.top] - ts[ph.addr], tD = ts[ph.imp] - ts[ph.top], ratio = tB / tD;
+    const M = [];
+    M.push({ id: 'tempo', area: 'tempo', title: 'Tempo', value: ratio.toFixed(1) + ' : 1', score: grade(ratio, [2.5, 3.6], [2, 4.2]), frame: ph.top, drill: 5,
+      msg: ratio < 2.5 ? `Backswing ${tB.toFixed(2)}s vs downswing ${tD.toFixed(2)}s — you’re rushing from the top.` : ratio > 3.6 ? `Backswing ${tB.toFixed(2)}s is long for a ${tD.toFixed(2)}s downswing; a smoother transition may add speed.` : `Backswing ${tB.toFixed(2)}s, downswing ${tD.toFixed(2)}s — close to the 3 : 1 rhythm good players share.` });
+
+    if (view === 'face') {
+      const tdir = Math.sign(A[L.s][0] - A[Tr.s][0]) || 1;
+      const away = nrm(-(S.head[ph.top][0] - S.head[ph.addr][0]) * tdir);
+      M.push({ id: 'headB', area: 'head', title: 'Head in backswing', value: pct(away), score: grade(Math.abs(away), [0, 12], [0, 22]), frame: ph.top, drill: 3,
+        msg: away > 12 ? 'Your head slides away from the target going back. Turn around a steady centre instead of swaying.' : away < -12 ? 'Your head moves toward the target going back (a reverse pivot). Let weight load into the trail side.' : 'Head stays centred as you turn back.' });
+      const dy = nrm(S.head[ph.imp][1] - S.head[ph.addr][1]);
+      M.push({ id: 'headI', area: 'head', title: 'Head height at impact', value: pct(-dy), score: grade(Math.abs(dy), [0, 8], [0, 15]), frame: ph.imp, drill: 4,
+        msg: dy > 8 ? 'Head drops at impact — a common cause of fat shots.' : dy < -8 ? 'Head rises through impact — a common cause of thin and topped shots.' : 'Head height holds steady through impact.' });
+      const sway = nrm(-(S.hip[ph.top][0] - hpA[0]) * tdir);
+      M.push({ id: 'hipB', area: 'hips', title: 'Hip sway at the top', value: pct(sway), score: grade(Math.abs(sway), [0, 10], [0, 20]), frame: ph.top, drill: 3,
+        msg: sway > 10 ? 'Hips slide away from the target instead of turning. Feel the trail hip turn behind you.' : 'Hips turn without sliding.' });
+      const shift = nrm((S.hip[ph.imp][0] - hpA[0]) * tdir);
+      M.push({ id: 'hipI', area: 'hips', title: 'Weight shift at impact', value: pct(shift), score: grade(shift, [4, 30], [0, 40]), frame: ph.imp, drill: 8,
+        msg: shift < 4 ? 'Hips haven’t moved toward the target by impact — you’re hanging back.' : shift > 30 ? 'Hips slide far past the ball; turn more and slide less.' : 'Good lateral shift toward the target before impact.' });
+      const tilt = deg(Math.atan2((hpA[0] - shA[0]) * tdir, hpA[1] - shA[1]));
+      M.push({ id: 'tilt', area: 'posture', title: 'Spine tilt at address', value: Math.round(tilt) + '°', score: grade(tilt, [2, 15], [-2, 20]), frame: ph.addr, drill: 7,
+        msg: tilt < 2 ? 'Upper body leans toward the target at setup. Tilt slightly away, trail shoulder lower.' : tilt > 15 ? 'Lots of tilt away from the target at setup; it can lead to hitting behind the ball.' : 'Spine tilts slightly away from the target — a solid setup.' });
+    } else {
+      const bdir = Math.sign(S.hands[ph.addr][0] - hpA[0]) || 1;
+      const sp = i => deg(Math.atan2(Math.abs(S.sh[i][0] - S.hip[i][0]), S.hip[i][1] - S.sh[i][1]));
+      const a0 = sp(ph.addr), a1 = sp(ph.imp);
+      M.push({ id: 'spine', area: 'posture', title: 'Forward bend at address', value: Math.round(a0) + '°', score: grade(a0, [25, 50], [18, 58]), frame: ph.addr, drill: 7,
+        msg: a0 < 25 ? 'Quite upright at setup. Hinge more from the hips.' : a0 > 50 ? 'Very bent over at setup; stand a little taller.' : 'Athletic forward bend from the hips.' });
+      const loss = a0 - a1;
+      M.push({ id: 'post', area: 'posture', title: 'Posture through impact', value: (loss > 0 ? '−' : '+') + Math.abs(Math.round(loss)) + '°', score: grade(loss, [-6, 6], [-12, 11]), frame: ph.imp, drill: 2,
+        msg: loss > 6 ? `You stand up ${Math.round(loss)}° by impact (loss of posture). Keep your chest over the ball.` : 'You keep your spine angle into impact.' });
+      const ee = nrm((S.hip[ph.imp][0] - hpA[0]) * bdir);
+      M.push({ id: 'ee', area: 'hips', title: 'Early extension', value: pct(ee), score: grade(ee, [-100, 5], [-100, 12]), frame: ph.imp, drill: 2,
+        msg: ee > 5 ? 'Hips move toward the ball in the downswing, which makes you stand up. Keep your backside on the line.' : 'Hips stay back as you turn through.' });
+      const hm = nrm(dist(S.head[ph.imp], S.head[ph.addr]));
+      const dy = nrm(S.head[ph.imp][1] - S.head[ph.addr][1]);
+      M.push({ id: 'headD', area: 'head', title: 'Head movement to impact', value: Math.round(hm) + '%', score: grade(hm, [0, 10], [0, 18]), frame: ph.imp, drill: 4,
+        msg: hm <= 10 ? 'Head stays quiet from setup to impact.' : dy < -6 ? 'Head rises before impact, usually with loss of posture.' : dy > 6 ? 'Head dips toward the ball before impact.' : 'Head moves toward or away from the ball before impact.' });
+    }
+    if (vis(L.s, L.e, L.w) || T[L.e][2] > .3) {
+      const el = ang3(T[L.s], T[L.e], T[L.w]);
+      M.push({ id: 'arm', area: 'arms', title: 'Lead arm at the top', value: Math.round(el) + '°', score: grade(el, [158, 180], [142, 180]), frame: ph.top, drill: 6,
+        msg: el < 158 ? 'Lead arm bends at the top, which shortens the arc. Keep it extended (not locked).' : 'Lead arm stays extended at the top.' });
+    }
+    if (A[Tr.a][2] > .3 && A[Tr.k][2] > .3) {
+      const k0 = ang3(A[Tr.h], A[Tr.k], A[Tr.a]), k1 = ang3(T[Tr.h], T[Tr.k], T[Tr.a]), dk = k1 - k0;
+      M.push({ id: 'knee', area: 'knees', title: 'Trail knee flex', value: (dk > 0 ? '+' : '') + Math.round(dk) + '°', score: grade(dk, [-12, 12], [-20, 22]), frame: ph.top, drill: 3,
+        msg: dk > 12 ? 'Trail leg straightens in the backswing. Keep some flex to stay grounded.' : dk < -12 ? 'Trail knee bends more going back; keep its flex constant.' : 'Trail knee keeps its flex at the top.' });
+    }
+    const hh = nrm(S.sh[ph.top][1] - S.hands[ph.top][1]);
+    M.push({ id: 'hands', area: 'hands', title: 'Hand height at the top', value: pct(hh), score: grade(hh, [10, 80], [-5, 100]), frame: ph.top, drill: 6,
+      msg: hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
+    const sc = M.filter(m => m.score != null);
+    const score = Math.round(sc.reduce((a, m) => a + m.score, 0) / (2 * sc.length) * 100);
+    return { P, S, ph, auto, view, torso, metrics: M, score };
+  }
+  root.SwingAnalysis = { run, phases, fill, series, ang3 };
+})(typeof window !== 'undefined' ? window : globalThis);
