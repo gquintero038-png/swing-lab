@@ -492,7 +492,7 @@ function lrect(){const W=lv.videoWidth||1,H=lv.videoHeight||1,s=(document.body.c
 const mirror=()=>[lv,lc].forEach(e=>e.classList.toggle('mir',camFace==='user'));
 
 async function startCam(){if(lOn){stopCam();return}
- areas=new Set([focus.area]);syncChips();renderFeedback();
+ areas=new Set(focus.k==='full'?AREAS.map(x=>x[0]):[focus.area]);syncChips();renderFeedback();
  if(busy){$('#lhint').textContent='Wait for the clip analysis to finish first.';return}
  audioOn();if(voice)talk('Starting your session');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr();return}
@@ -526,15 +526,16 @@ function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(p
  const k=LS.m==='swing'?'swing':!full?'away':LS.m==='ready'?'ready':LS.addr?'set':'addr';setBan(k,...BAN[k]);
  if(k==='ready')sayOnce('ready','Ready');if(k==='away')sayOnce('away','Step back so I can see your whole body')}
 let cycleSaid={};function sayOnce(k,t){if(cycleSaid[k])return;cycleSaid[k]=1;if(voice)talk(t)}
-function fm(r){return r.metrics.find(m=>focus.ids.includes(m.id))}
+function worst(r){const b=r.metrics.filter(m=>m.score===0);return(b.length?b:r.metrics.filter(m=>m.score===1)).slice(0,3)}
+function fm(r){if(focus.k==='full')return{id:'full',value:String(r.score),score:r.score>=75?2:r.score>=50?1:0};return r.metrics.find(m=>focus.ids.includes(m.id))}
 const spoken=v=>String(v).replace(' : ',' to ').replace('%',' percent').replace('°',' degrees').replace('+','').replace('−','minus ');
-function fixFor(m){return m.score===2?'Great — on target':focus.fix(m)}
-function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);
+function fixFor(m,r){if(focus.k==='full'){const w=worst(r);return w.length?'Work on: '+w.map(x=>x.title.toLowerCase()).join(', '):'Everything on track — nice swing'}return m.score===2?'Great — on target':focus.fix(m)}
+function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);if(focus.k==='full'){const w=worst(r).slice(0,2),pm=SA.proMatch(r);talk(`Score ${r.score}. ${w.length?'Work on '+w.map(x=>x.title.toLowerCase()).join(', and ')+'.':'Nice swing, everything on track.'}${pm?` Your swing is most like ${pm.name}.`:''}`,true);return}
  const t=m?`${focus.t}: ${spoken(m.value)}. ${m.score===2?'Great.':m.score===1?'Close. '+focus.fix(m)+'.':focus.fix(m)+'.'}`:`Couldn’t measure ${focus.t.toLowerCase()} on that one. Keep your whole body in view.`;
  const pm=SA.proMatch(r);talk(t+(pm?` Your swing is most like ${pm.name}.`:''),true)}
 function showResult(s){const r=s.res,m=fm(r),col=m?COL[m.score]:'var(--mut)';$('#res .box').style.setProperty('--rc',col);
  $('#rN').textContent=`Swing ${s.n} · ${focus.t}`;$('#rS').textContent=m?m.value:'–';$('#rT').textContent=focus.target;
- $('#rTip').textContent=m?fixFor(m):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=`Overall swing score ${r.score}`;const pm=SA.proMatch(r);$('#rP').textContent=pm?`Swings like ${pm.name}`:'';
+ $('#rTip').textContent=m?fixFor(m,r):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=focus.k==='full'?'':`Overall swing score ${r.score}`;const pm=SA.proMatch(r);$('#rP').textContent=pm?`Swings like ${pm.name}`:'';
  sess.push(m?m.score:-1);renderDots();
  $('#res').classList.add('on');clearTimeout(resT);resT=setTimeout(()=>$('#res').classList.remove('on'),6000)}
 function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var(--mid)','var(--ok)'];
@@ -542,6 +543,7 @@ function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var
  const cnt={};swings.forEach(o=>{const m=SA.proMatch(o.res);if(m)cnt[m.name]=(cnt[m.name]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
  $('#lsumt').textContent=sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:''}
 const FOCUS=[
+ {k:'full',t:'Full swing',d:'Every check, every swing',area:'all',view:null,ids:[],target:'Score out of 100 · all checks',fix:()=>''},
  {k:'tempo',t:'Tempo',d:'Smooth 3 : 1 rhythm',area:'tempo',view:null,ids:['tempo'],target:'Target 2.5–3.6 : 1',fix:m=>parseFloat(m.value)<2.5?'Slower back, smooth from the top':'Start down a touch sooner'},
  {k:'head',t:'Head still',d:'Stop your head moving',area:'head',view:null,ids:['headB','headD'],target:'Target: within 10%',fix:()=>'Keep your head inside the circle'},
  {k:'sway',t:'Stop the sway',d:'Hips slide going back',area:'hips',view:'face',ids:['hipB'],target:'Target: within 10%',fix:()=>'Turn, don’t slide'},
