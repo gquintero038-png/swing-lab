@@ -73,7 +73,7 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block}
 body.fs{overflow:hidden}
 body.fs #lstage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;background:#000}
-body.fs #lstage video{max-height:none;width:100%;height:100%;object-fit:cover}
+body.fs #lstage video{position:absolute;inset:0;max-height:none;width:100%;height:100%;object-fit:cover}body.fs #lstage canvas{left:0!important;top:0!important;width:100%!important;height:100%!important}
 body.fs .fsui{display:flex}body.fs #lstat,body.fs #lcue{display:none}
 .ban{position:absolute;left:0;right:0;top:0;flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;font:700 clamp(40px,10vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--bc,rgba(0,0,0,.6));pointer-events:none;transition:background .2s}
 .ban small{display:block;font:600 clamp(17px,3.8vw,26px)/1.3 Inter,sans-serif;opacity:.92;margin-top:6px}
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 15:05';
+const APPV='2026-12-05 15:15';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -315,7 +315,7 @@ const APPV='2026-12-05 15:05';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],DPR=()=>window.devicePixelRatio||1;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function show(t){$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);if(t==='tempo')drawDial(-1)}
+function show(t){$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);if(t==='tempo')drawDial(-1);if(t==='compare'&&libDirty){libDirty=false;renderLib()}}
 $$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 const seg=(el,fn)=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b)});
 const SA=window.SwingAnalysis;
@@ -507,9 +507,9 @@ function setMode(on){if(on===live)return;saved[live?'live':'clip']={res,frames,d
  live=on;const n=saved[on?'live':'clip'];res=n?n.res:null;frames=n?n.frames:[];if(n)dt=n.dt;over=n?n.over:{};KEYS.forEach(([q])=>MK[q]={img:n&&n.mk[q]});
  $('#clipBox').hidden=on;$('#liveBox').hidden=!on;if(on)v.pause();else stopCam();
  if(!res)status(on?'Start the camera and make a swing — your report appears here.':'Load a swing to get instant feedback.');renderAll();on?lfit():fit()}
-function lfit(){const r=lv.getBoundingClientRect(),s=$('#lstage').getBoundingClientRect();if(!r.width)return;
+function lfit(){const r=lv.getBoundingClientRect(),s=$('#lstage').getBoundingClientRect();if(!r.width)return;if(document.body.classList.contains('fs')){lc.width=Math.round(s.width*DPR());lc.height=Math.round(s.height*DPR());return}
  Object.assign(lc.style,{left:(r.left-s.left)+'px',top:(r.top-s.top)+'px',width:r.width+'px',height:r.height+'px'});lc.width=r.width*DPR();lc.height=r.height*DPR()}
-const lro=new ResizeObserver(lfit);lro.observe(lv);
+const lro=new ResizeObserver(lfit);lro.observe(lv);lro.observe($('#lstage'));
 function lrect(){const W=lv.videoWidth||1,H=lv.videoHeight||1,s=(document.body.classList.contains('fs')?Math.max:Math.min)(lc.width/W,lc.height/H);return{s,ox:(lc.width-W*s)/2,oy:(lc.height-H*s)/2}}
 const mirror=()=>[lv,lc].forEach(e=>e.classList.toggle('mir',camFace==='user'));
 
@@ -599,7 +599,7 @@ $('#fflip').onclick=()=>{const nb=$$('#lcam button').find(b=>b.dataset.c!==camFa
 $('#fvoice').onclick=()=>$('#lvoice').click();
 seg($('#lcam'),b=>{camFace=b.dataset.c;if(lOn){stopCam();startCam()}});
 $('#lvoice').onclick=()=>setVM(VM==='smart'?'results':VM==='results'?'off':'smart');
-const VML={smart:'Voice: smart',results:'Results only',off:'Voice off'};
+const VML={smart:'Voice',results:'Results',off:'Muted'};
 function setVM(m){VM=m;voice=m!=='off';store.set('swinglab.vm2',m);$$('#lvm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));const fv=$('#fvoice');if(fv)fv.textContent=VML[m];if(!voice&&window.speechSynthesis)speechSynthesis.cancel()}
 $$('#lvm button').forEach(b=>b.onclick=()=>setVM(b.dataset.v));setTimeout(()=>setVM(VM),0);
 
@@ -655,7 +655,7 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
  let pend=fr.length;const done=()=>{if(--pend===0&&fr.every(f=>f.blob))saveSwing({date:Date.now(),source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F,blobs:fr.map(f=>f.blob)})};
- fr.forEach(f=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}done()},'image/jpeg',.8)}catch(e){done()}});
+ (async()=>{for(const f of fr){await new Promise(res=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}done();res()},'image/jpeg',.8)}catch(e){done();res()}});await new Promise(r=>setTimeout(r,8))}})();
  swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
@@ -738,10 +738,12 @@ const rvRO=new ResizeObserver(()=>rvDraw());rvRO.observe(rc.parentElement);
 const DB={p:null,open(){if(!window.indexedDB)return Promise.reject(new Error('no idb'));return this.p||(this.p=new Promise((ok,no)=>{const r=indexedDB.open('swinglab',1);r.onupgradeneeded=()=>r.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
  async run(mode,fn){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction('swings',mode),q=fn(t.objectStore('swings'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
  add(o){return this.run('readwrite',st=>st.add(o))},all(){return this.run('readonly',st=>st.getAll())},del(id){return this.run('readwrite',st=>st.delete(id))}};
-let LIB=[];
+let LIB=[],libDirty=true;
 function libObj(o){const res=SA.run(o.F,{hand:o.hand,view:o.view});return Object.assign(o,{res,n:o.id,fr:o.blobs.map(b=>({blob:b}))})}
-async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}renderLib()}
-async function saveSwing(o){try{await DB.add(o);const all=await DB.all();if(all.length>40){all.sort((a,b)=>a.date-b.date);for(const x of all.slice(0,all.length-40))await DB.del(x.id)}await loadLib()}catch(e){}}
+async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}libDirty=true;if(!$('#p-compare').hidden)renderLib()}
+async function saveSwing(o){try{const id=await DB.add(o);o.id=id;const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);
+  const keys=await DB.run('readonly',st=>st.getAllKeys());if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}
+  libDirty=true;if(!$('#p-compare').hidden)renderLib()}catch(e){}}
 function fmtDate(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
 function libLabel(o){return`${fmtDate(o.date)} · ${o.source==='clip'?'Video clip':'Live'} · ${o.res.score}`}
 let delArm=null;
