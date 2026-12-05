@@ -194,15 +194,29 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
 </section>
 
 <style>
-.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cmp2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cst{background:#000;border-radius:12px;overflow:hidden;margin-top:6px;display:grid;place-items:center;min-height:200px}
+.cst canvas{display:block;width:100%;height:auto;max-height:62vh}
+.ctab{width:100%;border-collapse:collapse;font-size:15px}.ctab th,.ctab td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.ctab th:first-child,.ctab td:first-child{text-align:left}.ctab thead th{border:0;color:var(--mut);font-weight:600}
+.libl{display:grid;gap:8px}.lb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.lb .sc2{font:700 30px "Barlow Condensed",sans-serif;min-width:44px;text-align:center}.lb .mt{flex:1;min-width:150px;font-size:14px;line-height:1.35}.lb .mt b{font-size:16px}.lb button{min-height:40px;font-size:14px;padding:0 12px}
 @media(max-width:700px){.cmp{grid-template-columns:minmax(0,1fr)}}
 .slot .stage{min-height:260px}
 </style>
 <section class="pane" id="p-compare" hidden>
  <h2 style="font-size:32px">Side by side</h2>
- <p class="mut">Load two swings (yours vs. last month, or vs. a pro). Line each one up at address with its own buttons, then play or step both together.</p>
- <div class="row" style="margin:10px 0"><button id="cBack">◀ Both</button><button class="pri" id="cPlay">Play both</button><button id="cFwd">Both ▶</button><span class="row seg" id="cSpd"><button data-s=".25" aria-pressed="true">¼×</button><button data-s=".5">½×</button><button data-s="1">1×</button></span></div>
- <div class="cmp" id="cmp"></div>
+ <p class="mut" style="margin:4px 0 12px">Pick any two of your saved swings — from live sessions or analyzed clips. They’re lined up by position, so Address, Top and Impact always match even if one swing is faster.</p>
+ <div class="cmp2">
+  <div class="slot2"><label class="f" for="ca" style="margin-top:0">Swing A</label><select id="ca"></select><div class="cst"><canvas id="cca"></canvas></div></div>
+  <div class="slot2"><label class="f" for="cb" style="margin-top:0">Swing B</label><select id="cb"></select><div class="cst"><canvas id="ccb"></canvas></div></div>
+ </div>
+ <input type="range" id="cr" min="0" max="300" value="0" aria-label="Move through both swings">
+ <div class="row" style="justify-content:space-between"><div class="row"><button id="cprev" aria-label="Back">◀</button><button class="pri" id="cplay">▶ Slow-mo</button><button id="cnext" aria-label="Forward">▶</button></div><b id="cphn" style="font:700 24px 'Barlow Condensed',sans-serif"></b></div>
+ <div class="row seg" id="cph" style="margin-top:8px"><button data-u="0">Address</button><button data-u="100">Top</button><button data-u="200">Impact</button><button data-u="300">Finish</button></div>
+ <div class="card" id="ctable" style="margin-top:14px"></div>
+ <h3 style="font-size:26px;margin:22px 0 8px">My swings</h3>
+ <p class="mut" style="margin:0 0 8px">Saved on this phone automatically (latest 40). Live swings and analyzed clips both appear here.</p>
+ <div id="lib" class="libl"></div>
 </section>
 
 <style>
@@ -292,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 14:15';
+const APPV='2026-12-05 14:30';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -342,16 +356,19 @@ v.onloadedmetadata=()=>{v.playbackRate=rate;fit()};
 const seekTo=t=>new Promise(r=>{if(Math.abs(v.currentTime-t)<1e-4)return r();const h=()=>{v.removeEventListener('seeked',h);r()};v.addEventListener('seeked',h);v.currentTime=t});
 function grayNow(c){const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(v,0,0,G.w,G.h);const d=g.getImageData(0,0,G.w,G.h).data,o=new Uint8Array(G.w*G.h);for(let i=0,j=0;j<o.length;i+=4,j++)o[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;return o}
 async function analyze(id){busy=true;const dur=v.duration;if(!isFinite(dur)||!dur){status('Couldn’t read this video. Try another clip.');busy=false;return}
- const W=v.videoWidth,H=v.videoHeight;G={w:160,h:Math.max(1,Math.round(160*H/W))};const gc=document.createElement('canvas');gc.width=G.w;gc.height=G.h;
+ const W=v.videoWidth,H=v.videoHeight;G={w:160,h:Math.max(1,Math.round(160*H/W))};const gc=document.createElement('canvas');gc.width=G.w;gc.height=G.h;const jc=document.createElement('canvas');jc.width=320;jc.height=Math.round(320*H/W);
  let pose=null;status('Loading the swing model (first time only)…',0);
  try{pose=await loadModel()}catch(e){status('The swing model couldn’t load on this device. Drawing and area tracking still work.',1)}
  if(id!==clipId)return;
  const n=Math.min(360,Math.max(10,Math.round(dur*FPS)));dt=dur/n;frames=[];
  for(let i=0;i<=n;i++){if(id!==clipId)return;const t=Math.min(dur-.001,i*dt);await seekTo(t);let p=null;
   if(pose){MP.last=null;try{await pose.send({image:v})}catch(e){}const l=MP.last;if(l)p=l.map(q=>[q.x*W,q.y*H,q.visibility??1])}
-  frames.push({t,p,g:grayNow(gc)});status(pose?`Analyzing frame ${i+1} of ${n+1}…`:`Preparing frames ${i+1} of ${n+1}…`,i/n)}
+  jc.getContext('2d').drawImage(v,0,0,jc.width,jc.height);const bl=await new Promise(r=>{try{jc.toBlob(r,'image/jpeg',.75)}catch(e){r(null)}});
+  frames.push({t,p,g:grayNow(gc),b:bl});status(pose?`Analyzing frame ${i+1} of ${n+1}…`:`Preparing frames ${i+1} of ${n+1}…`,i/n)}
  status(null,1);busy=false;if(!pose)status('The automatic report needs the swing model, which couldn’t start on this device (it needs WebGL). Drag a box on the video to track any area, or use the drawing tools.');else if(dur>12)status('Long clip — trimming it to just the swing will sharpen the results.');
  if(pose)compute();else renderAll();
+ if(res&&!res.error&&res.ph&&frames.every(f=>f.b)){const i0=Math.max(0,res.ph.addr-15),i1=Math.min(frames.length-1,res.ph.fin+15),t0=frames[i0].t,sl=frames.slice(i0,i1+1);
+  saveSwing({date:Date.now(),source:'clip',hand:opts.hand,view:opts.view,vw:W,vh:H,mir:false,F:sl.map(f=>({t:f.t-t0,p:f.p})),blobs:sl.map(f=>f.b)})}
  if(res&&res.ph){await snaps(id);await seekTo(frames[res.ph.addr].t)}else await seekTo(0);draw()}
 function compute(){if(!frames.length||!frames.some(f=>f.p)){res=frames.length?{error:'No golfer was detected. Film the whole body in good light.'}:null;renderAll();return}
  res=SA.run(frames,{hand:opts.hand,view:opts.view,phases:Object.keys(over).length?over:undefined});renderAll();draw()}
@@ -630,7 +647,8 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  fr.forEach(f=>f.keep=true);cycleSaid={};
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
- fr.forEach(f=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}},'image/jpeg',.8)}catch(e){}});
+ let pend=fr.length;const done=()=>{if(--pend===0&&fr.every(f=>f.blob))saveSwing({date:Date.now(),source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F,blobs:fr.map(f=>f.blob)})};
+ fr.forEach(f=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}done()},'image/jpeg',.8)}catch(e){done()}});
  swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
@@ -709,17 +727,61 @@ function rvText(){if(!RV)return;const s=RV.s,i=RV.i,ph=s.res.ph,k=phaseOf(i,ph),
  $$('#rvph button').forEach(b=>b.setAttribute('aria-pressed',ph[b.dataset.k]===i))}
 new ResizeObserver(()=>rvDraw()).observe(rc);
 
+/* ---------- Saved swings (IndexedDB) ---------- */
+const DB={p:null,open(){if(!window.indexedDB)return Promise.reject(new Error('no idb'));return this.p||(this.p=new Promise((ok,no)=>{const r=indexedDB.open('swinglab',1);r.onupgradeneeded=()=>r.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
+ async run(mode,fn){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction('swings',mode),q=fn(t.objectStore('swings'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
+ add(o){return this.run('readwrite',st=>st.add(o))},all(){return this.run('readonly',st=>st.getAll())},del(id){return this.run('readwrite',st=>st.delete(id))}};
+let LIB=[];
+function libObj(o){const res=SA.run(o.F,{hand:o.hand,view:o.view});return Object.assign(o,{res,n:o.id,fr:o.blobs.map(b=>({blob:b}))})}
+async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}renderLib()}
+async function saveSwing(o){try{await DB.add(o);const all=await DB.all();if(all.length>40){all.sort((a,b)=>a.date-b.date);for(const x of all.slice(0,all.length-40))await DB.del(x.id)}await loadLib()}catch(e){}}
+function fmtDate(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function libLabel(o){return`${fmtDate(o.date)} · ${o.source==='clip'?'Video clip':'Live'} · ${o.res.score}`}
+let delArm=null;
+function renderLib(){const el=$('#lib');if(!el)return;
+ el.innerHTML=LIB.length?LIB.map(o=>{const pm=SA.proMatch(o.res),t=o.res.metrics.find(m=>m.id==='tempo');return`<div class="lb"><div class="sc2" style="color:${o.res.score>=75?'var(--ok)':o.res.score>=50?'var(--mid)':'var(--bad)'}">${o.res.score}</div><div class="mt"><b>${fmtDate(o.date)}</b><br>${o.source==='clip'?'Video clip':'Live · '+esc(o.focusT||'')}${t?' · tempo '+t.value:''}${pm?' · like '+esc(pm.name):''}</div><button data-rv="${o.id}">Review</button><button data-sa="${o.id}">A</button><button data-sb="${o.id}">B</button><button data-del="${o.id}">${delArm===o.id?'Tap to confirm':'Delete'}</button></div>`}).join(''):'<p class="mut">No saved swings yet. Do a live session or analyze a video clip and they’ll appear here.</p>';
+ const opt=LIB.map(o=>`<option value="${o.id}">${esc(libLabel(o))}</option>`).join('')||'<option value="">No saved swings yet</option>';
+ const va=CMP.a&&CMP.a.id,vb=CMP.b&&CMP.b.id;$('#ca').innerHTML=opt;$('#cb').innerHTML=opt;
+ if(!CMP.a||!LIB.includes(CMP.a))CMP.a=LIB[1]||LIB[0]||null;if(!CMP.b||!LIB.includes(CMP.b))CMP.b=LIB[0]||null;
+ if(CMP.a)$('#ca').value=CMP.a.id;if(CMP.b)$('#cb').value=CMP.b.id;
+ $$('#lib [data-rv]').forEach(b=>b.onclick=()=>openReview(LIB.find(o=>o.id==b.dataset.rv)));
+ $$('#lib [data-sa]').forEach(b=>b.onclick=()=>{setCmp('a',LIB.find(o=>o.id==b.dataset.sa));$('#p-compare').scrollIntoView({behavior:'smooth'})});
+ $$('#lib [data-sb]').forEach(b=>b.onclick=()=>{setCmp('b',LIB.find(o=>o.id==b.dataset.sb));$('#p-compare').scrollIntoView({behavior:'smooth'})});
+ $$('#lib [data-del]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.del;if(delArm!==id){delArm=id;renderLib();return}delArm=null;try{await DB.del(id)}catch(e){}await loadLib()});
+ cmpLoad()}
+
 /* ---------- Compare ---------- */
-$('#cmp').innerHTML=[1,2].map(i=>`<div class="slot card" style="padding:10px"><div class="stage" id="cs${i}"><video id="cv${i}" playsinline muted preload="auto"></video><div class="empty"><label class="file pri" style="border-radius:10px;padding:10px 18px;font-weight:600">Load swing ${i}<input type="file" accept="video/*" data-i="${i}"></label></div></div>
- <div class="row" style="margin-top:8px;justify-content:space-between"><div class="row"><button data-n="${i}" data-d="-1">◀</button><button data-n="${i}" data-d="1">▶</button><label class="file" style="border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px;font-weight:600">Swap<input type="file" accept="video/*" data-i="${i}"></label></div><span class="time" id="ct${i}">0.00 s</span></div></div>`).join('');
-const cvs=[$('#cv1'),$('#cv2')];let cRate=.25;
-$$('#cmp input[type=file]').forEach(inp=>inp.onchange=e=>{const f=e.target.files[0];if(!f)return;const i=inp.dataset.i,vid=$('#cv'+i);vid.src=URL.createObjectURL(f);$('#cs'+i).classList.add('on');vid.onloadedmetadata=()=>{vid.playbackRate=cRate;vid.currentTime=0}});
-cvs.forEach((vid,i)=>{vid.ontimeupdate=vid.onseeked=()=>$('#ct'+(i+1)).textContent=vid.currentTime.toFixed(2)+' s'});
-$$('[data-n]').forEach(b=>b.onclick=()=>step($('#cv'+b.dataset.n),+b.dataset.d));
-const liveC=()=>cvs.filter(x=>x.src);
-$('#cBack').onclick=()=>liveC().forEach(x=>step(x,-1));$('#cFwd').onclick=()=>liveC().forEach(x=>step(x,1));
-$('#cPlay').onclick=()=>{const L=liveC();if(!L.length)return;const go=L.some(x=>x.paused);L.forEach(x=>go?x.play():x.pause());$('#cPlay').textContent=go?'Pause both':'Play both'};
-seg($('#cSpd'),b=>{cRate=+b.dataset.s;cvs.forEach(x=>x.playbackRate=cRate)});
+const CMP={a:null,b:null,u:0,t:0};
+$('#ca').onchange=e=>setCmp('a',LIB.find(o=>o.id==e.target.value));$('#cb').onchange=e=>setCmp('b',LIB.find(o=>o.id==e.target.value));
+function setCmp(k,o){if(!o)return;const old=CMP[k];CMP[k]=o;if(old&&old!==CMP.a&&old!==CMP.b&&old.cimgs){old.cimgs.forEach(x=>{try{x&&x.close()}catch(e){}});old.cimgs=null}$('#c'+k).value=o.id;cmpLoad()}
+async function cmpLoad(){for(const k of['a','b']){const o=CMP[k];if(o&&!o.cimgs)o.cimgs=await Promise.all(o.fr.map(f=>f.blob?createImageBitmap(f.blob).catch(()=>null):null))}cmpDraw();cmpTable()}
+function idxU(o,u){const ph=o.res.ph,P=[ph.addr,ph.top,ph.imp,ph.fin],sg=Math.min(2,Math.floor(u)),fr=Math.min(1,u-sg);return Math.round(P[sg]+(P[sg+1]-P[sg])*fr)}
+function drawFrame(cv2,o,i){const im=o.cimgs&&o.cimgs[i],g=cv2.getContext('2d'),d=DPR(),iw=im?im.width:320,ih=im?im.height:Math.round(320*(o.vh||16)/(o.vw||9));
+ const W=Math.round((cv2.clientWidth||300)*d),H=Math.round(W*ih/iw);if(cv2.width!==W||cv2.height!==H){cv2.width=W;cv2.height=H}g.clearRect(0,0,W,H);
+ if(im){g.save();if(o.mir){g.translate(W,0);g.scale(-1,1)}g.drawImage(im,0,0,W,H);g.restore()}
+ const k=W/(o.vw||1),X=q=>[o.mir?W-q[0]*k:q[0]*k,q[1]*k],P=o.res.P[i].map(X),a=o.res.ph.addr;g.lineCap='round';
+ g.strokeStyle='#3ad1ff';g.lineWidth=2*d;g.beginPath();o.res.S.hands.slice(a,Math.max(a,i)+1).map(X).forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q));g.stroke();
+ g.strokeStyle='#f2c230';g.lineWidth=3*d;BONES.forEach(([x,y])=>{g.beginPath();g.moveTo(...P[x]);g.lineTo(...P[y]);g.stroke()});
+ g.strokeStyle='#f2c230';g.beginPath();g.arc(...P[0],.1*o.res.torso*k,0,7);g.stroke()}
+function cmpDraw(){const u=CMP.u;['a','b'].forEach(k=>{const o=CMP[k],c=$('#cc'+k);if(o)drawFrame(c,o,idxU(o,u));else c.getContext('2d').clearRect(0,0,c.width,c.height)});
+ $('#cr').value=Math.round(u*100);const nm=u<.05?'Address':u<1?'Backswing':u<1.05?'Top':u<2?'Downswing':u<2.05?'Impact':u<2.95?'Follow-through':'Finish';$('#cphn').textContent=nm;
+ $$('#cph button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.u/100-u)<.03))}
+function cmpTable(){const A=CMP.a,B=CMP.b;if(!A||!B){$('#ctable').innerHTML='<p class="mut" style="margin:0">Save at least two swings to compare them.</p>';return}
+ const C=['var(--bad)','var(--mid)','var(--ok)'],pa=SA.proMatch(A.res),pb=SA.proMatch(B.res),cell=(m)=>m?`<td style="color:${C[m.score]};font-weight:600">${esc(m.value)}</td>`:'<td class="mut">–</td>';
+ const ids=[];[A,B].forEach(o=>o.res.metrics.forEach(m=>{if(!ids.find(x=>x.id===m.id))ids.push({id:m.id,t:m.title})}));
+ const row=(l,x,y)=>`<tr><td>${l}</td><td>${x}</td><td>${y}</td></tr>`;
+ $('#ctable').innerHTML=`<table class="ctab"><thead><tr><th></th><th>Swing A</th><th>Swing B</th></tr></thead><tbody>
+ ${row('Date',fmtDate(A.date),fmtDate(B.date))}${row('<b>Score</b>',`<b style="color:${C[A.res.score>=75?2:A.res.score>=50?1:0]}">${A.res.score}</b>`,`<b style="color:${C[B.res.score>=75?2:B.res.score>=50?1:0]}">${B.res.score}</b>`)}
+ ${row('Backswing',A.res.tB.toFixed(2)+' s',B.res.tB.toFixed(2)+' s')}${row('Downswing',A.res.tD.toFixed(2)+' s',B.res.tD.toFixed(2)+' s')}${row('Swings like',pa?esc(pa.name):'–',pb?esc(pb.name):'–')}
+ ${ids.map(x=>`<tr><td>${esc(x.t)}</td>${cell(A.res.metrics.find(m=>m.id===x.id))}${cell(B.res.metrics.find(m=>m.id===x.id))}</tr>`).join('')}</tbody></table>
+ ${A.res.view!==B.res.view?'<p class="mut" style="margin:8px 0 0">These two were filmed from different angles, so some checks only appear for one of them.</p>':''}`}
+$('#cr').oninput=e=>{cmpStop();CMP.u=+e.target.value/100;cmpDraw()};
+$$('#cph button').forEach(b=>b.onclick=()=>{cmpStop();CMP.u=+b.dataset.u/100;cmpDraw()});
+$('#cprev').onclick=()=>{cmpStop();CMP.u=Math.max(0,CMP.u-.05);cmpDraw()};$('#cnext').onclick=()=>{cmpStop();CMP.u=Math.min(3,CMP.u+.05);cmpDraw()};
+function cmpStop(){clearTimeout(CMP.t);CMP.t=0;$('#cplay').textContent='▶ Slow-mo'}
+$('#cplay').onclick=()=>{if(CMP.t){cmpStop();return}if(!CMP.a&&!CMP.b)return;$('#cplay').textContent='❚❚ Pause';if(CMP.u>=3)CMP.u=0;const st=()=>{CMP.u=Math.min(3,CMP.u+.02);cmpDraw();if(CMP.u>=3){cmpStop();return}CMP.t=setTimeout(st,45)};st()};
+new ResizeObserver(()=>cmpDraw()).observe($('#cca'));
+loadLib();
 
 /* ---------- Tempo ---------- */
 let ac=null,tOn=false,tTimer=null,raf=0;
