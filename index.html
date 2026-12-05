@@ -35,7 +35,7 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
 </style>
 <header><div class="wrap">
-  <div><h1>Swing<span>Lab</span></h1><p>Film a swing and get an instant, graded breakdown.</p></div>
+  <div><h1>Swing<span>Lab</span></h1><p>Film a swing and get an instant, graded breakdown. <span style="opacity:.7;font-size:12px" id="appv"></span></p></div>
   <nav class="tabs" role="tablist">
     <button data-t="analyze" aria-selected="true">Analyze</button><button data-t="compare">Compare</button>
     <button data-t="tempo">Tempo</button><button data-t="log">Practice log</button><button data-t="drills">Drills</button>
@@ -290,8 +290,13 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js"></script>
+<script src="analysis.js?v=20261205-1405"></script>
 <script>
+const APPV='2026-12-05 14:05';
+(function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
+ if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
+ fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
+  if(m&&m[1]!==APPV){let n=0;try{n=+sessionStorage.getItem('sl.reload')||0}catch(e){}if(n<2){try{sessionStorage.setItem('sl.reload',n+1)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}}}).catch(()=>{})}catch(e){}})();
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],DPR=()=>window.devicePixelRatio||1;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
