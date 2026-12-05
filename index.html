@@ -136,7 +136,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <h3 class="wh"><span>2</span>Set up your phone</h3>
      <div class="place"><svg id="pdiag" viewBox="0 0 220 160" role="img" aria-label="Where to put your phone"></svg>
       <div><p id="ptext" style="margin:0;font-weight:600"></p><ul class="pl"><li>Hip height, about 10–13 ft (3–4 m) away</li><li>Your whole body in the picture, head to feet</li><li>Hold still at address, swing, then hold your finish</li></ul></div></div>
-     <div class="row" style="margin-top:12px"><span class="row seg" id="lcam"><button data-c="user" aria-pressed="true">Front camera</button><button data-c="environment">Back camera</button></span><span class="row seg" id="lvm"><button data-v="results">Voice: results</button><button data-v="all">All prompts</button><button data-v="off">Off</button></span><button id="lvoice" hidden>Voice</button><button id="ltest">Test voice</button></div>
+     <div class="row" style="margin-top:12px"><span class="row seg" id="lcam"><button data-c="user" aria-pressed="true">Front camera</button><button data-c="environment">Back camera</button></span><span class="row seg" id="lvm"><button data-v="smart">Voice: smart</button><button data-v="results">Results only</button><button data-v="off">Off</button></span><button id="lvoice" hidden>Voice</button><button id="ltest">Test voice</button></div>
      <div class="row" style="margin-top:8px"><label for="lvsel" class="mut">Coach voice</label><select id="lvsel" style="flex:1;min-width:0;width:auto" hidden></select></div>
      <details class="vtip"><summary>Make the voice sound natural</summary><p class="mut" style="margin:4px 0 0">iPhone: Settings → Accessibility → Spoken Content → Voices → English → pick a voice marked <b>Premium</b> (Ava, Zoe or Evan sound best) and tap download. Then reopen Swing Lab and pick it above — voices marked ★ are the natural ones. Android: Settings → Text-to-speech → Google → install voice data.</p></details>
      <p class="mut" style="margin:6px 0 0">Front camera lets you see the screen while you swing. No ball needed.</p>
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 15:00';
+const APPV='2026-12-05 15:05';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -497,7 +497,7 @@ setTimeout(()=>{loadModel().catch(()=>{})},1500);
 
 /* ---------- Live camera ---------- */
 const lv=$('#live'),lc=$('#lcv'),lx=lc.getContext('2d');
-let VM=store.get('swinglab.vm','results');let live=false,lOn=false,stream=null,camFace='user',voice=VM!=='off',lpose=null,wl=null,buf=[],pool=[],lastH=null,spS=0,LS={m:'idle',still:0},ref=null,swings=[],cur=null,freeze=false,fzT=0,swingN=0,cueT=0;
+let VM=store.get('swinglab.vm2','smart');let live=false,lOn=false,stream=null,camFace='user',voice=VM!=='off',lpose=null,wl=null,buf=[],pool=[],lastH=null,spS=0,LS={m:'idle',still:0},ref=null,swings=[],cur=null,freeze=false,fzT=0,swingN=0,cueT=0;
 const mid2=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const lstat=t=>$('#lstat').textContent=t;
 function cue(t,good,ms){$('#lcue').textContent=t;$('#lcue').classList.toggle('good',!!good);clearTimeout(cueT);if(t&&ms)cueT=setTimeout(()=>cue(''),ms)}
@@ -549,9 +549,10 @@ function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(p
  FR={ok:full&&!tooHigh&&!tooSmall,p};
  const k=LS.m==='swing'?'swing':!full?'away':tooHigh?'close':tooSmall?'far':LS.m==='ready'?'ready':LS.addr?'set':'addr';if(k!==stK){stK=k;stSince=performance.now()}setBan(k,...BAN[k]);
  if(k==='ready')sayOnce('ready','Ready');if(k==='far')sayOnce('far','Come a couple of steps closer');if(k==='close')sayOnce('close','Step back a little, so your hands stay in the picture');if(k==='away')sayOnce('away','Step back so I can see your whole body')}
-let cycleSaid={},sessSaid={},stK='',stSince=0;
-function sayOnce(k,t){if(k==='ready'){if(cycleSaid.ready)return;cycleSaid.ready=1;if(VM!=='off')readyBeep();return}
- if(VM!=='all'||sessSaid[k]||performance.now()-stSince<2000)return;sessSaid[k]=1;talk(t)}
+let cycleSaid={},sessSaid={},lastSaid={},stK='',stSince=0,lastAny=0;
+function sayOnce(k,t){const n=performance.now();
+ if(k==='ready'){if(cycleSaid.ready)return;cycleSaid.ready=1;if(VM==='off')return;if(VM==='smart'&&n-lastAny>2500){lastAny=n;talk('Ready')}else readyBeep();return}
+ if(VM!=='smart'||cycleSaid.frame||n-stSince<2500||(lastSaid[k]&&n-lastSaid[k]<60000))return;cycleSaid.frame=1;lastSaid[k]=n;lastAny=n;talk(t)}
 function readyBeep(){try{if(!ac)return;const t=ac.currentTime;beep(t,880);beep(t+.16,1175)}catch(e){}}
 function worst(r){const b=r.metrics.filter(m=>m.score===0);return(b.length?b:r.metrics.filter(m=>m.score===1)).slice(0,3)}
 function fm(r){if(focus.k==='full')return{id:'full',value:String(r.score),score:r.score>=75?2:r.score>=50?1:0};return r.metrics.find(m=>focus.ids.includes(m.id))}
@@ -597,9 +598,9 @@ $('#fx').onclick=stopCam;$('#frep').onclick=()=>$('#lrep').click();
 $('#fflip').onclick=()=>{const nb=$$('#lcam button').find(b=>b.dataset.c!==camFace);if(nb)nb.click()};
 $('#fvoice').onclick=()=>$('#lvoice').click();
 seg($('#lcam'),b=>{camFace=b.dataset.c;if(lOn){stopCam();startCam()}});
-$('#lvoice').onclick=()=>setVM(VM==='off'?'results':VM==='results'?'all':'off');
-const VML={results:'Voice: results',all:'All prompts',off:'Voice off'};
-function setVM(m){VM=m;voice=m!=='off';store.set('swinglab.vm',m);$$('#lvm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));const fv=$('#fvoice');if(fv)fv.textContent=VML[m];if(!voice&&window.speechSynthesis)speechSynthesis.cancel()}
+$('#lvoice').onclick=()=>setVM(VM==='smart'?'results':VM==='results'?'off':'smart');
+const VML={smart:'Voice: smart',results:'Results only',off:'Voice off'};
+function setVM(m){VM=m;voice=m!=='off';store.set('swinglab.vm2',m);$$('#lvm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));const fv=$('#fvoice');if(fv)fv.textContent=VML[m];if(!voice&&window.speechSynthesis)speechSynthesis.cancel()}
 $$('#lvm button').forEach(b=>b.onclick=()=>setVM(b.dataset.v));setTimeout(()=>setVM(VM),0);
 
 async function loop(){if(!lOn)return;
