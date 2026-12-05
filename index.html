@@ -150,7 +150,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <div class="dots fsui" id="dots"></div>
      <div class="fbar fsui"><button id="fx">✕ Done</button><button id="frep">Replay</button><button id="fflip">Flip</button><button id="fvoice">Voice on</button></div>
     </div>
-    <div class="card" id="lsum" hidden style="margin-top:12px"><h3 style="font-size:24px">This session</h3><p class="mut" id="lsumt" style="margin:2px 0 0"></p><div class="hist" id="lhist"></div><button id="lrep" hidden disabled>Replay</button></div>
+    <div class="card" id="lsum" hidden style="margin-top:12px"><h3 style="font-size:24px">This session</h3><p class="mut" id="lsumt" style="margin:2px 0 0"></p><p style="margin:6px 0 0;font-weight:600">Tap a swing to review it frame by frame.</p><div class="hist" id="lhist"></div><button id="lrep" hidden disabled>Replay</button></div>
    </div>
    <div class="ctl"><div class="marks" id="marks"></div></div>
   </div>
@@ -255,6 +255,36 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  <div class="card" id="dr"></div>
 </section>
 </main>
+<style>
+.rv{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.rvh{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(4vw,12px) 10px;background:var(--g);color:#fff}
+.rvh button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)}.rvh b{font:700 26px "Barlow Condensed",sans-serif;flex:1}.rvh .pill{background:rgba(255,255,255,.18);color:#fff;font-size:15px}
+.rvb{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;max-width:1240px;margin:0 auto;padding:12px max(4vw,12px)}
+@media(max-width:860px){.rvb{grid-template-columns:minmax(0,1fr)}}
+.rvst{background:#000;border-radius:14px;display:grid;place-items:center;overflow:hidden}
+#rvc{display:block;height:58vh;width:auto;max-width:100%}
+.rvctl{margin-top:8px}
+.rvtxt h3{font-size:30px;margin:0}.rvtxt .pd{margin:4px 0 10px;color:var(--mut)}
+.ck{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ck li{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.35}
+.ck li b{display:block;font-weight:600}
+.lg2{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:8px 0}.lg2 i{display:inline-block;width:18px;height:0;border-top:3px dashed #2fae63;vertical-align:middle;margin-right:4px}.lg2 i.a{border-top:3px solid #f2c230}.lg2 i.g{border-top:3px dashed rgba(255,255,255,.7);background:#555}
+</style>
+<div class="rv" id="rv" hidden>
+ <div class="rvh"><button id="rvx">✕ Close</button><b id="rvt">Swing</b><span class="pill" id="rvs"></span></div>
+ <div class="rvb">
+  <div>
+   <div class="rvst"><canvas id="rvc"></canvas></div>
+   <div class="rvctl">
+    <input type="range" id="rvr" min="0" max="1" value="0" aria-label="Move through the swing">
+    <div class="row" style="justify-content:space-between"><div class="row"><button id="rvp" aria-label="Previous frame">◀</button><button class="pri" id="rvplay">▶ Slow-mo</button><button id="rvn" aria-label="Next frame">▶</button></div><button id="rvg" aria-pressed="true">Ghost on</button></div>
+    <div class="row seg" id="rvph" style="margin-top:8px"></div>
+    <div class="lg2"><span><i></i>Where you should be</span><span><i class="a"></i>Where you are</span><span><i class="g"></i>Ghost = your address pose</span></div>
+   </div>
+  </div>
+  <div class="rvtxt"><h3 id="rvpn"></h3><p class="pd" id="rvpd"></p><ul class="ck" id="rvck"></ul></div>
+ </div>
+</div>
 
 <script src="analysis.js"></script>
 <script>
@@ -533,8 +563,8 @@ $('#lvoice').onclick=()=>{voice=!voice;$('#lvoice').setAttribute('aria-pressed',
 async function loop(){if(!lOn)return;
  if(!freeze&&lv.readyState>=2&&lpose){const t=performance.now()/1000;MP.last=null;try{await lpose.send({image:lv})}catch(e){}
   if(!lOn)return;const W=lv.videoWidth,H=lv.videoHeight,l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
-  const c=pool.pop()||document.createElement('canvas'),ch=Math.round(240*H/W);if(c.width!==240||c.height!==ch){c.width=240;c.height=ch}c.getContext('2d').drawImage(lv,0,0,240,ch);
-  const f={t,p,c};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep)pool.push(o.c)}
+  const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(lv,0,0,320,ch);
+  const f={t,p,c};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
   if(!freeze)updateBanner(f);drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null);detect(f)}
  requestAnimationFrame(loop)}
 
@@ -577,18 +607,85 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');flash('rgba(0,0,0,.6)','Didn\u2019t catch that one','Take your address and try again',2500);return}
  fr.forEach(f=>f.keep=true);
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
- swings.unshift(s);swings.forEach((o,i)=>{if(i>=3&&o.fr){o.fr.forEach(f=>{f.keep=false;if(!buf.includes(f))pool.push(f.c)});o.fr=null}});if(swings.length>20)swings.pop();
+ s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
+ fr.forEach(f=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}},'image/jpeg',.8)}catch(e){}});
+ swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
 function loadSwing(s){cur=s;res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
 function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span></button>`).join('');
- $$('#lhist [data-h]').forEach(b=>b.onclick=()=>{loadSwing(swings[+b.dataset.h]);$('#lrep').disabled=!cur.fr})}
+ $$('#lhist [data-h]').forEach(b=>b.onclick=()=>{loadSwing(swings[+b.dataset.h]);$('#lrep').disabled=!cur.fr;openReview(cur)})}
 function speak(r){if(!voice||!window.speechSynthesis)return;const bad=r.metrics.filter(m=>m.score===0&&areas.has(m.area)),t=r.metrics.find(m=>m.id==='tempo');
  const s=`Score ${r.score}.${t?' Tempo '+t.value.replace(' : ',' to ')+'.':''}${bad.length?' Work on '+bad.slice(0,2).map(m=>m.title.toLowerCase()).join(', and ')+'.':' Nice swing.'}`;
  try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(s))}catch(e){}}
-function showLive(i){const s=cur;if(!s||!s.fr||!s.fr[i]||!lOn)return;freeze=true;clearTimeout(fzT);drawLive({p:s.res.P[i]},s.fr[i].c);fzT=setTimeout(()=>freeze=false,3000)}
-$('#lrep').onclick=()=>{$('#res').classList.remove('on');const s=cur;if(!s||!s.fr||!lOn)return;freeze=true;clearTimeout(fzT);let i=0;const a=s.res.ph.addr;
- const stepR=()=>{if(i>=s.fr.length){freeze=false;return}drawLive({p:s.res.P[i]},s.fr[i].c,s.res.S.hands.slice(a,Math.max(a,i)+1));i++;fzT=setTimeout(stepR,Math.max(40,(s.F[1].t-s.F[0].t)*4000))};stepR()};
+async function imgsOf(s){if(s.imgs)return s.imgs;if(!s.fr)return null;
+ s.imgs=await Promise.all(s.fr.map(f=>{const src=f.c||f.blob;return src?createImageBitmap(src).catch(()=>null):null}));
+ swings.forEach(o=>{if(o!==s&&o!==RV?.s)freeImgs(o)});return s.imgs}
+function freeImgs(o){if(o&&o.imgs){o.imgs.forEach(b=>{try{b&&b.close()}catch(e){}});o.imgs=null}}
+async function showLive(i){const s=cur;if(!s||!s.fr||!lOn)return;const im=await imgsOf(s);if(!im||!im[i])return;freeze=true;clearTimeout(fzT);drawLive({p:s.res.P[i]},im[i]);fzT=setTimeout(()=>freeze=false,3000)}
+$('#lrep').onclick=async()=>{$('#res').classList.remove('on');const s=cur;if(!s||!s.fr||!lOn)return;const im=await imgsOf(s);if(!im)return;freeze=true;clearTimeout(fzT);let i=0;const a=s.res.ph.addr;
+ const stepR=()=>{if(i>=s.fr.length){freeze=false;return}drawLive({p:s.res.P[i]},im[i],s.res.S.hands.slice(a,Math.max(a,i)+1));i++;fzT=setTimeout(stepR,Math.max(40,(s.F[1].t-s.F[0].t)*4000))};stepR()};
+
+/* ---------- Swing review ---------- */
+const rc=$('#rvc'),rx=rc.getContext('2d');let RV=null,rvT=0;
+const PH=[['addr','Address','Athletic posture: bend from the hips, arms hanging, weight balanced.'],['back','Backswing','Turn your shoulders around a steady head. Hips turn — they don’t slide.'],['top','Top','Lead arm long, back to the target, weight loaded into the trail side.'],['down','Downswing','Start with the lower body and keep your spine angle as the arms drop.'],['imp','Impact','Hips open and moving toward the target, head steady, chest over the ball.'],['fin','Follow-through','Rotate through to a balanced finish, chest facing the target.']];
+function phaseOf(i,ph){return i<ph.top?(i<=ph.addr?0:1):i===ph.top?2:i<ph.imp?3:i===ph.imp?4:5}
+async function openReview(s){if(!s||!s.fr){return}RV={s,i:s.res.ph.addr,ghost:true,imgs:null};$('#rv').hidden=false;document.body.style.overflow='hidden';
+ $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}`;
+ const ph=s.res.ph;$('#rvph').innerHTML=[['addr','Address'],['top','Top'],['imp','Impact'],['fin','Finish']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+ $$('#rvph button').forEach(b=>b.onclick=()=>rvGo(ph[b.dataset.k]));
+ $('#rvr').max=s.fr.length-1;$('#rvpn').textContent='Loading…';RV.imgs=await imgsOf(s);rvGo(RV.i)}
+function closeReview(){stopPlay();$('#rv').hidden=true;document.body.style.overflow='';RV=null}
+$('#rvx').onclick=closeReview;
+$('#rvp').onclick=()=>{stopPlay();RV&&rvGo(RV.i-1)};$('#rvn').onclick=()=>{stopPlay();RV&&rvGo(RV.i+1)};
+$('#rvr').oninput=e=>{stopPlay();rvGo(+e.target.value)};
+$('#rvg').onclick=()=>{if(!RV)return;RV.ghost=!RV.ghost;$('#rvg').setAttribute('aria-pressed',RV.ghost);$('#rvg').textContent=RV.ghost?'Ghost on':'Ghost off';rvDraw()};
+function stopPlay(){clearTimeout(rvT);rvT=0;$('#rvplay').textContent='▶ Slow-mo'}
+$('#rvplay').onclick=()=>{if(!RV)return;if(rvT){stopPlay();return}$('#rvplay').textContent='❚❚ Pause';const F=RV.s.F,step=()=>{if(!RV)return;let n=RV.i+1;if(n>=F.length)n=RV.s.res.ph.addr;rvGo(n);rvT=setTimeout(step,Math.max(40,(F[1].t-F[0].t)*4000))};step()};
+document.addEventListener('keydown',e=>{if(!RV)return;if(e.key==='ArrowLeft'){stopPlay();rvGo(RV.i-1)}if(e.key==='ArrowRight'){stopPlay();rvGo(RV.i+1)}if(e.key==='Escape')closeReview()});
+function rvGo(i){if(!RV)return;RV.i=Math.max(0,Math.min(RV.s.fr.length-1,i));$('#rvr').value=RV.i;rvDraw();rvText()}
+function rvChecks(s,i){const r=s.res,P=r.P,S=r.S,ph=r.ph,a=ph.addr,tor=r.torso,R=opts.hand!=='L',L=R?{s:11,e:13,w:15}:{s:12,e:14,w:16},T=R?{h:24,k:26,a:28}:{h:23,k:25,a:27};
+ const A=P[a],C=P[i],k=phaseOf(i,ph),out=[],pc=v=>Math.round(v/tor*100);
+ const add=(area,sc,title,txt,guide)=>out.push({area,sc,title,txt,guide});
+ if(k<=4){const d=pc(dst(S.head[i],S.head[a]));add('head',d<=10?2:d<=18?1:0,d<=10?'Head steady':'Head moving',d<=10?`${d}% from where it started — inside the green circle.`:`${d}% from address. Keep it inside the green circle.`,'head')}
+ if(r.view==='face'){const tdir=Math.sign(A[L.s][0]-A[R?12:11][0])||1,dx=pc((S.hip[i][0]-S.hip[a][0])*tdir);
+  if(k<=2){const sw=-dx;add('hips',Math.abs(sw)<=10?2:Math.abs(sw)<=20?1:0,Math.abs(sw)<=10?'Hips turning, not sliding':'Hips sliding',Math.abs(sw)<=10?`Within ${Math.abs(sw)}% of the green hip line.`:`Slid ${Math.abs(sw)}% ${sw>0?'away from':'toward'} the target. Turn around the green line.`,'hip')}
+  else if(k<=4){add('hips',k===4?(dx>=4&&dx<=30?2:dx>=0&&dx<=40?1:0):(dx>=0?2:1),dx>=4?'Shifting to the lead side':'Hanging back',`Hips ${dx>=0?'+':''}${dx}% toward the target${k===4?' (aim for +4% to +30% at impact)':''}.`,'hipT')}
+  if(k===0){const tilt=Math.round(Math.atan2((S.hip[a][0]-S.sh[a][0])*tdir,S.hip[a][1]-S.sh[a][1])*180/Math.PI);add('posture',tilt>=2&&tilt<=15?2:1,'Spine tilt at setup',`${tilt}° away from the target (2–15° is ideal).`,null)}}
+ else{const bdir=Math.sign(S.hands[a][0]-S.hip[a][0])||1,ang=j=>Math.atan2(Math.abs(S.sh[j][0]-S.hip[j][0]),S.hip[j][1]-S.sh[j][1])*180/Math.PI,a0=ang(a),ai=ang(i),loss=Math.round(a0-ai);
+  if(k===0)add('posture',a0>=25&&a0<=50?2:1,'Forward bend at setup',`${Math.round(a0)}° of bend from the hips (25–50° is athletic).`,'spine');
+  else if(k<=4)add('posture',Math.abs(loss)<=6?2:Math.abs(loss)<=11?1:0,Math.abs(loss)<=6?'Posture held':loss>0?'Standing up':'Bending over',Math.abs(loss)<=6?`Spine angle within ${Math.abs(loss)}° of address — on the green line.`:`${Math.abs(loss)}° ${loss>0?'more upright':'more bent'} than address. Match the green spine line.`,'spine');
+  if(k>=1&&k<=4){const ee=pc((S.hip[i][0]-S.hip[a][0])*bdir);add('hips',ee<=5?2:ee<=12?1:0,ee<=5?'Hips staying back':'Early extension',ee<=5?'Hips on or behind the green line.':`Hips moved ${ee}% toward the ball. Keep your backside on the green line.`,'hip')}}
+ if(k>=1&&k<=3&&C[L.e][2]>.3){const el=Math.round(SA.ang3(C[L.s],C[L.e],C[L.w]));if(k===2||S.hands[i][1]<S.sh[i][1]+.5*(S.hip[i][1]-S.sh[i][1]))add('arms',el>=158?2:el>=142?1:0,el>=158?'Lead arm extended':'Lead arm bending',`${el}° at the elbow${el<158?' — the green line shows a straight arm':''}.`,el<158?'arm':null)}
+ if(k>=1&&k<=2&&A[T.a][2]>.3&&A[T.k][2]>.3){const dk=Math.round(SA.ang3(C[T.h],C[T.k],C[T.a])-SA.ang3(A[T.h],A[T.k],A[T.a]));add('knees',Math.abs(dk)<=12?2:Math.abs(dk)<=20?1:0,Math.abs(dk)<=12?'Trail knee flex kept':dk>0?'Trail leg straightening':'Trail knee bending more',`${dk>0?'+':''}${dk}° vs address.`,null)}
+ const t=r.metrics.find(m=>m.id==='tempo');if(t)add('tempo',t.score,'Tempo',`${t.value} for the whole swing (2.5–3.6 : 1 is the target).`,null);
+ return out}
+function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DPR();
+ const iw=img?img.width:320,ih=img?img.height:Math.round(320*s.vh/s.vw);rc.style.aspectRatio=iw+'/'+ih;
+ const cw=Math.max(1,Math.round(rc.clientWidth*d)),chh=Math.max(1,Math.round(rc.clientHeight*d));if(rc.width!==cw||rc.height!==chh){rc.width=cw;rc.height=chh}
+ const W=rc.width,H=rc.height,k=W/(s.vw||1),X=q=>[s.mir?W-q[0]*k:q[0]*k,q[1]*k];rx.clearRect(0,0,W,H);
+ if(img){rx.save();if(s.mir){rx.translate(W,0);rx.scale(-1,1)}rx.drawImage(img,0,0,W,H);rx.restore()}
+ const r=s.res,P=r.P,S=r.S,a=r.ph.addr,tor=r.torso*k,C=P[i].map(X),A=P[a].map(X),ck=rvChecks(s,i),G='#2fae63',col=['#e5484d','#e0a800','#2fae63'];
+ const line=(p1,p2,c,w,dash)=>{rx.setLineDash(dash||[]);rx.strokeStyle=c;rx.lineWidth=w*d;rx.beginPath();rx.moveTo(...p1);rx.lineTo(...p2);rx.stroke();rx.setLineDash([])};
+ const arrow=(p1,p2,c)=>{if(Math.hypot(p2[0]-p1[0],p2[1]-p1[1])<6*d)return;line(p1,p2,c,3);const an=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);rx.fillStyle=c;rx.beginPath();rx.moveTo(...p2);rx.lineTo(p2[0]-10*d*Math.cos(an-.4),p2[1]-10*d*Math.sin(an-.4));rx.lineTo(p2[0]-10*d*Math.cos(an+.4),p2[1]-10*d*Math.sin(an+.4));rx.fill()};
+ rx.lineCap='round';
+ if(RV.ghost)BONES.forEach(([x,y])=>line(A[x],A[y],'rgba(255,255,255,.45)',2,[4*d,4*d]));
+ const area={};ck.forEach(c=>area[c.area]=c.sc);
+ const bc=ar=>area[ar]!=null?col[area[ar]]:'rgba(255,255,255,.8)';
+ BONES.forEach(([x,y,ar])=>line(C[x],C[y],bc(ar),4));
+ rx.fillStyle='#fff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(q=>{rx.beginPath();rx.arc(...C[q],3.5*d,0,7);rx.fill()});
+ if(i>a)rx.setLineDash([]),rx.strokeStyle='#3ad1ff',rx.lineWidth=2*d,rx.beginPath(),S.hands.slice(a,i+1).map(X).forEach((q,j)=>j?rx.lineTo(...q):rx.moveTo(...q)),rx.stroke();
+ ck.forEach(c=>{const bad=c.sc<2,cc=col[c.sc];
+  if(c.guide==='head'){const h0=X(S.head[a]),h=X(S.head[i]);rx.setLineDash([6*d,5*d]);rx.strokeStyle=G;rx.lineWidth=3*d;rx.beginPath();rx.arc(...h0,.12*tor,0,7);rx.stroke();rx.setLineDash([]);rx.fillStyle=cc;rx.beginPath();rx.arc(...h,6*d,0,7);rx.fill();if(bad)arrow(h,h0,cc)}
+  if(c.guide==='hip'||c.guide==='hipT'){const h0=X(S.hip[a]),h=X(S.hip[i]);line([h0[0],h0[1]-.7*tor],[h0[0],h0[1]+.7*tor],G,3,[6*d,5*d]);rx.fillStyle=cc;rx.beginPath();rx.arc(...h,7*d,0,7);rx.fill();if(bad&&c.guide==='hip')arrow(h,[h0[0],h[1]],cc)}
+  if(c.guide==='spine'){const h=X(S.hip[i]),h0=X(S.hip[a]),s0=X(S.sh[a]),v=[s0[0]-h0[0],s0[1]-h0[1]],sc=1.25;line(h,[h[0]+v[0]*sc,h[1]+v[1]*sc],G,3,[6*d,5*d]);line(h,X(S.sh[i]),cc,4)}
+  if(c.guide==='arm'){const R2=opts.hand!=='L',sI=R2?11:12,wI=R2?15:16;line(C[sI],C[wI],G,3,[6*d,5*d])}});}
+function rvText(){if(!RV)return;const s=RV.s,i=RV.i,ph=s.res.ph,k=phaseOf(i,ph),t=(s.F[i].t-s.F[ph.addr].t);
+ $('#rvpn').textContent=`${PH[k][1]}${i===ph.top||i===ph.imp||i===ph.addr?'':''}`;$('#rvpd').textContent=`${PH[k][2]} · ${t>=0?'+':''}${t.toFixed(2)} s from address`;
+ const ck=rvChecks(s,i),C=['var(--bad)','var(--mid)','var(--ok)'];
+ $('#rvck').innerHTML=ck.map(c=>`<li style="--c:${C[c.sc]}"><b>${c.sc===2?'✓ ':c.sc===1?'○ ':'✗ '}${esc(c.title)}</b>${esc(c.txt)}</li>`).join('')||'<li style="--c:var(--line)">Follow through and hold a balanced finish.</li>';
+ $$('#rvph button').forEach(b=>b.setAttribute('aria-pressed',ph[b.dataset.k]===i))}
+new ResizeObserver(()=>rvDraw()).observe(rc);
 
 /* ---------- Compare ---------- */
 $('#cmp').innerHTML=[1,2].map(i=>`<div class="slot card" style="padding:10px"><div class="stage" id="cs${i}"><video id="cv${i}" playsinline muted preload="auto"></video><div class="empty"><label class="file pri" style="border-radius:10px;padding:10px 18px;font-weight:600">Load swing ${i}<input type="file" accept="video/*" data-i="${i}"></label></div></div>
