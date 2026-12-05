@@ -73,7 +73,7 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block}
 body.fs{overflow:hidden}
 body.fs #lstage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;background:#0a120d}
-body.fs #lstage video{opacity:0;position:absolute;inset:0;max-height:none;width:100%;height:100%;object-fit:cover}body.fs #lstage canvas{left:0!important;top:0!important;width:100%!important;height:100%!important}
+body.fs #lstage video{position:absolute;inset:0;max-height:none;width:100%;height:100%;object-fit:contain}body.fs #lstage canvas{left:0!important;top:0!important;width:100%!important;height:100%!important}
 body.fs .fsui{display:flex}body.fs #lstat,body.fs #lcue{display:none}
 .ban{position:absolute;left:0;right:0;top:0;flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;font:700 clamp(40px,10vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--bc,rgba(0,0,0,.6));pointer-events:none;transition:background .2s}
 .ban small{display:block;font:600 clamp(17px,3.8vw,26px)/1.3 Inter,sans-serif;opacity:.92;margin-top:6px}
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 15:45';
+const APPV='2026-12-05 15:55';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -510,7 +510,7 @@ function setMode(on){if(on===live)return;saved[live?'live':'clip']={res,frames,d
 function lfit(){const r=lv.getBoundingClientRect(),s=$('#lstage').getBoundingClientRect();if(!r.width)return;if(document.body.classList.contains('fs')){lc.width=Math.round(s.width*DPR());lc.height=Math.round(s.height*DPR());return}
  Object.assign(lc.style,{left:(r.left-s.left)+'px',top:(r.top-s.top)+'px',width:r.width+'px',height:r.height+'px'});lc.width=r.width*DPR();lc.height=r.height*DPR()}
 const lro=new ResizeObserver(lfit);lro.observe(lv);lro.observe($('#lstage'));
-function lrect(){const W=lv.videoWidth||1,H=lv.videoHeight||1,s=(document.body.classList.contains('fs')?Math.max:Math.min)(lc.width/W,lc.height/H);return{s,ox:(lc.width-W*s)/2,oy:(lc.height-H*s)/2}}
+function lrect(){const W=lv.videoWidth||1,H=lv.videoHeight||1,s=Math.min(lc.width/W,lc.height/H);return{s,ox:(lc.width-W*s)/2,oy:(lc.height-H*s)/2}}
 const mirror=()=>[lv,lc].forEach(e=>e.classList.toggle('mir',camFace==='user'));
 
 async function startCam(){if(lOn){stopCam();return}
@@ -611,7 +611,7 @@ async function loop(){if(!lOn)return;
   if(!lOn)return;const l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
   const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(cap,0,0,320,ch);
   const f={t,p,c};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
-  if(!freeze)updateBanner(f);if(!freeze)drawLive(f,cap,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null,true);detect(f)}
+  if(!freeze)updateBanner(f);if(!freeze)drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null,true);detect(f)}
  requestAnimationFrame(loop)}
 
 let FR={ok:false};
