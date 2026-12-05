@@ -72,8 +72,8 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .dots{position:absolute;left:0;right:0;bottom:100px;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 1px 3px #000}
 .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block}
 body.fs{overflow:hidden}
-body.fs #lstage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;background:#000}
-body.fs #lstage video{position:absolute;inset:0;max-height:none;width:100%;height:100%;object-fit:cover}body.fs #lstage canvas{left:0!important;top:0!important;width:100%!important;height:100%!important}
+body.fs #lstage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;background:#0a120d}
+body.fs #lstage video{opacity:0;position:absolute;inset:0;max-height:none;width:100%;height:100%;object-fit:cover}body.fs #lstage canvas{left:0!important;top:0!important;width:100%!important;height:100%!important}
 body.fs .fsui{display:flex}body.fs #lstat,body.fs #lcue{display:none}
 .ban{position:absolute;left:0;right:0;top:0;flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;font:700 clamp(40px,10vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--bc,rgba(0,0,0,.6));pointer-events:none;transition:background .2s}
 .ban small{display:block;font:600 clamp(17px,3.8vw,26px)/1.3 Inter,sans-serif;opacity:.92;margin-top:6px}
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 15:15';
+const APPV='2026-12-05 15:25';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -540,7 +540,7 @@ function pickVoice(){const vs=engVoices(),want=store.get('swinglab.voice',null);
 function fillVoices(){const sel=$('#lvsel');if(!sel)return;const vs=engVoices();if(!vs.length){sel.hidden=true;return}sel.hidden=false;
  sel.innerHTML=vs.map(v=>`<option value="${esc(v.name)}"${vPick&&v.name===vPick.name?' selected':''}>${esc(v.name.replace(/\s*\(.*?English.*?\)/,''))}${/premium|enhanced|natural|neural/i.test(v.name)?' ★':''}</option>`).join('')}
 try{speechSynthesis.onvoiceschanged=pickVoice;setTimeout(pickVoice,300)}catch(e){}
-function talk(t,interrupt){if(!window.speechSynthesis)return;try{const ss=speechSynthesis,u=new SpeechSynthesisUtterance(t);const vv=vPick||pickVoice();u.lang=vv?vv.lang:'en-US';u.rate=1;u.pitch=1;u.volume=1;if(vv)u.voice=vv;
+function talk(t,interrupt){if(!window.speechSynthesis)return;try{const ss=speechSynthesis;if(!interrupt&&(ss.speaking||ss.pending))return;const u=new SpeechSynthesisUtterance(t);const vv=vPick||pickVoice();u.lang=vv?vv.lang:'en-US';u.rate=1;u.pitch=1;u.volume=1;if(vv)u.voice=vv;
  if(interrupt&&(ss.speaking||ss.pending)){ss.cancel();setTimeout(()=>{ss.resume();ss.speak(u)},150)}else{ss.resume();ss.speak(u)}}catch(e){}}
 function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performance.now();if(lastSay[k]&&n-lastSay[k]<gap)return;lastSay[k]=n;talk(t)}
 function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(performance.now()<banUntil)return;
@@ -603,26 +603,29 @@ const VML={smart:'Voice',results:'Results',off:'Muted'};
 function setVM(m){VM=m;voice=m!=='off';store.set('swinglab.vm2',m);$$('#lvm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));const fv=$('#fvoice');if(fv)fv.textContent=VML[m];if(!voice&&window.speechSynthesis)speechSynthesis.cancel()}
 $$('#lvm button').forEach(b=>b.onclick=()=>setVM(b.dataset.v));setTimeout(()=>setVM(VM),0);
 
+const cap=document.createElement('canvas'),capx=cap.getContext('2d');
 async function loop(){if(!lOn)return;
- if(!freeze&&lv.readyState>=2&&lpose){const t=performance.now()/1000;MP.last=null;try{await lpose.send({image:lv})}catch(e){}
-  if(!lOn)return;const W=lv.videoWidth,H=lv.videoHeight,l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
-  const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(lv,0,0,320,ch);
+ if(!freeze&&lv.readyState>=2&&lpose&&lv.videoWidth){const t=performance.now()/1000,W=lv.videoWidth,H=lv.videoHeight,cw=Math.min(720,W),cch=Math.round(cw*H/W);
+  if(cap.width!==cw||cap.height!==cch){cap.width=cw;cap.height=cch}capx.drawImage(lv,0,0,cw,cch);
+  MP.last=null;try{await lpose.send({image:cap})}catch(e){}
+  if(!lOn)return;const l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
+  const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(cap,0,0,320,ch);
   const f={t,p,c};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
-  if(!freeze)updateBanner(f);drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null);detect(f)}
+  if(!freeze)updateBanner(f);if(!freeze)drawLive(f,cap,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null,true);detect(f)}
  requestAnimationFrame(loop)}
 
 let FR={ok:false};
-function drawLive(f,img,trail){const d=DPR(),W=lc.width,H=lc.height;lx.clearRect(0,0,W,H);lx.lineCap='round';const c=lrect(),V=q=>[c.ox+q[0]*c.s,c.oy+q[1]*c.s];
- if(!img&&LS.m!=='swing'){const vh=lv.videoHeight||1,vw=lv.videoWidth||1,t=V([0,.16*vh]),b=V([0,.94*vh]),cxm=V([vw/2,0])[0],hw=Math.min(W*.34,(b[1]-t[1])*.32);
-  lx.setLineDash([10*d,8*d]);lx.strokeStyle=FR.ok?'rgba(47,174,99,.9)':'rgba(255,255,255,.55)';lx.lineWidth=3*d;lx.strokeRect(cxm-hw,t[1],hw*2,b[1]-t[1]);lx.setLineDash([])}
+function drawLive(f,img,trail,lf){const d=DPR(),W=lc.width,H=lc.height;lx.clearRect(0,0,W,H);lx.lineCap='round';const c=lrect(),V=q=>[c.ox+q[0]*c.s,c.oy+q[1]*c.s];
  if(img)lx.drawImage(img,c.ox,c.oy,(lv.videoWidth||img.width)*c.s,(lv.videoHeight||img.height)*c.s);
+ if((!img||lf)&&LS.m!=='swing'){const vh=lv.videoHeight||1,vw=lv.videoWidth||1,t=V([0,.16*vh]),b=V([0,.94*vh]),cxm=V([vw/2,0])[0],hw=Math.min(W*.34,(b[1]-t[1])*.32);
+  lx.setLineDash([10*d,8*d]);lx.strokeStyle=FR.ok?'rgba(47,174,99,.9)':'rgba(255,255,255,.55)';lx.lineWidth=3*d;lx.strokeRect(cxm-hw,t[1],hw*2,b[1]-t[1]);lx.setLineDash([])}
  if(!f.p)return;const p=f.p.map(V),on=a=>areas.has(a),tor=dst(mid2(f.p[11],f.p[12]),mid2(f.p[23],f.p[24]))||1;
  const ln=(a,b,col,w)=>{lx.strokeStyle=col;lx.lineWidth=w*d;lx.beginPath();lx.moveTo(...a);lx.lineTo(...b);lx.stroke()};
  if(trail&&trail.length>1&&on('hands')){lx.strokeStyle=CY;lx.lineWidth=3*d;lx.beginPath();trail.map(V).forEach((q,i)=>i?lx.lineTo(...q):lx.moveTo(...q));lx.stroke()}
  BONES.forEach(([x,y,ar])=>ln(p[x],p[y],on(ar)?ACC:'rgba(255,255,255,.6)',on(ar)?4:2));
  lx.fillStyle='#fff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(k=>{lx.beginPath();lx.arc(...p[k],3*d,0,7);lx.fill()});
  lx.strokeStyle=on('head')?ACC:'rgba(255,255,255,.6)';lx.lineWidth=2*d;lx.beginPath();lx.arc(...p[0],.1*tor*c.s,0,7);lx.stroke();
- if(ref&&on('head')&&!img){const out=dst(f.p[0],ref.head)>.13*ref.tor,sw=LS.m==='swing';
+ if(ref&&on('head')&&(!img||lf)){const out=dst(f.p[0],ref.head)>.13*ref.tor,sw=LS.m==='swing';
   lx.setLineDash([6*d,6*d]);lx.strokeStyle=sw&&out?'#e5484d':'#2fae63';lx.lineWidth=3*d;lx.beginPath();lx.arc(...V(ref.head),.13*ref.tor*c.s,0,7);lx.stroke();lx.setLineDash([]);
   if(sw&&out&&!LS.headOut){LS.headOut=true;cue('Head moved',false,1800)}}}
 
@@ -634,7 +637,7 @@ function detect(f){const p=f.p;if(!p||(p[15][2]<.2&&p[16][2]<.2))return;
  if(LS.m!=='swing'){
   if(still&&addr){if(!LS.still)LS.still=f.t;if(f.t-LS.still>.8){if(LS.m!=='ready'){LS.m='ready';lstat('Ready')}ref={head:[p[0][0],p[0][1]],tor,ank}}}
   else{LS.still=0;
-   if(LS.m==='ready'&&spS>1.2&&together)LS={m:'swing',start:f.t,peak:spS,top:0,imp:0,still:0};
+   if(LS.m==='ready'&&spS>1.2&&together){LS={m:'swing',start:f.t,peak:spS,top:0,imp:0,still:0};try{speechSynthesis.cancel()}catch(e){}}
    else if(LS.m==='ready'&&!addr)LS={m:'idle',still:0}}
  }else{const el=f.t-LS.start;LS.peak=Math.max(LS.peak,spS);
   const walk=ref&&dst(ank,ref.ank)>.6*ref.tor;
