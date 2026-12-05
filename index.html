@@ -57,6 +57,21 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .cue{position:absolute;right:10px;top:10px;max-width:60%;background:var(--bad);color:#fff;border-radius:10px;padding:6px 12px;font-weight:600;font-size:15px;pointer-events:none}.cue:empty{display:none}
 .cue.good{background:var(--ok)}
 .mir{transform:scaleX(-1)}
+.fsui{display:none}
+body.fs{overflow:hidden}
+body.fs #lstage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;background:#000}
+body.fs #lstage video{max-height:none;width:100%;height:100%}
+body.fs .fsui{display:flex}body.fs #lstat,body.fs #lcue{display:none}
+.ban{position:absolute;left:0;right:0;top:0;flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;font:700 clamp(40px,10vw,76px)/1 "Barlow Condensed",sans-serif;color:#fff;background:var(--bc,rgba(0,0,0,.6));pointer-events:none;transition:background .2s}
+.ban small{display:block;font:600 clamp(17px,3.8vw,26px)/1.3 Inter,sans-serif;opacity:.92;margin-top:6px}
+.res{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.5);padding:16px}.res.on{display:grid}
+.res .box{background:var(--card);color:var(--ink);border-radius:24px;padding:20px 28px 24px;text-align:center;max-width:560px;width:100%;border-top:12px solid var(--rc,var(--g))}
+.res .n{font:600 clamp(18px,4vw,24px) Inter,sans-serif;color:var(--mut)}
+.res .sc{font:700 clamp(110px,30vw,200px)/.95 "Barlow Condensed",sans-serif;color:var(--rc,var(--g))}
+.res .tp{font:700 clamp(30px,7vw,48px)/1.1 "Barlow Condensed",sans-serif}
+.res .tip{font-size:clamp(19px,4.4vw,28px);font-weight:600;line-height:1.25;margin-top:10px}
+.fbar{position:absolute;left:0;right:0;bottom:0;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 12px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.fbar{flex-wrap:nowrap}.fbar button{flex:1 1 0;min-width:0;min-height:60px;font-size:17px;padding:0 6px;border-radius:16px;white-space:nowrap}
 #lstage{min-height:420px}#lstage video{max-height:74vh}
 .hist{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
 .hist button{flex:none;min-width:92px;display:grid;line-height:1.2;padding:8px 10px;text-align:left}
@@ -104,6 +119,9 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
    <div id="liveBox" hidden>
     <div class="stage" id="lstage">
      <video id="live" playsinline muted autoplay></video><canvas id="lcv"></canvas><div class="phase" id="lstat"></div><div class="cue" id="lcue"></div>
+     <div class="ban fsui" id="ban">Starting…</div>
+     <div class="res" id="res"><div class="box"><div class="n" id="rN"></div><div class="sc" id="rS"></div><div class="tp" id="rT"></div><div class="tip" id="rTip"></div></div></div>
+     <div class="fbar fsui"><button id="fx">✕ Exit</button><button id="frep">Replay</button><button id="fflip">Flip camera</button><button id="fvoice">Voice on</button></div>
      <div class="empty"><div>
       <p style="margin:0 0 6px;font:700 28px 'Barlow Condensed',sans-serif">Live swing coach</p>
       <p style="margin:0 0 14px;opacity:.8;font-size:15px">Prop your phone at hip height, 3–4 m away, whole body in view. Hold still at address, swing, then hold your finish — each swing is graded automatically.</p>
@@ -425,14 +443,32 @@ async function startCam(){if(lOn){stopCam();return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr();return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFace,width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){camErr(e);return}
  lv.srcObject=stream;try{await lv.play()}catch(e){}
- $('#lstage').classList.add('on');mirror();lOn=true;$('#lgo').textContent='Stop camera';lfit();
+ $('#lstage').classList.add('on');document.body.classList.add('fs');try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}banSt='';mirror();lOn=true;$('#lgo').textContent='Stop camera';lfit();
  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
- lstat('Loading the swing model…');
+ lstat('Loading the swing model…');setBan('load',...BAN.load);
  try{lpose=await loadModel()}catch(e){lstat('');$('#lhint').textContent='The swing model couldn’t start on this device (it needs WebGL).';return}
  LS={m:'idle',still:0};buf=[];lastH=null;spS=0;lstat('Step into frame and take your address');requestAnimationFrame(loop)}
 function camErr(e){$('#lhint').textContent=(e&&e.name==='NotAllowedError'?'Camera access was refused or is blocked here.':'The camera isn’t available here.')+' Inside the Claude app the camera is always blocked — open Swing Lab from its own web address for live mode, and allow camera access when asked.'}
-function stopCam(){lOn=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lgo').textContent='Start camera';lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
+function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lgo').textContent='Start camera';lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
 $('#lgo').onclick=startCam;$('#lgo2').onclick=startCam;
+const BAN={away:['#c2410c','Step back','Show your whole body, head to feet'],set:['rgba(0,0,0,.6)','Get set','Take your address and hold still'],ready:['#15803d','Ready — swing!','Hold your finish when you’re done'],swing:['rgba(0,0,0,.55)','Swinging…',''],load:['rgba(0,0,0,.6)','Loading…','Getting your swing coach ready (first time ~20 s)']};
+let banSt='',banUntil=0,resT=0;const lastSay={};
+function setBan(k,c,t,sub){if(banSt===k)return;banSt=k;const b=$('#ban');b.style.setProperty('--bc',c);b.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
+function flash(c,t,sub,ms){banSt='';setBan('msg',c,t,sub);banUntil=performance.now()+ms}
+function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performance.now();if(lastSay[k]&&n-lastSay[k]<gap)return;lastSay[k]=n;try{speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(performance.now()<banUntil)return;
+ const p=f.p,full=p&&p[0][2]>.5&&(p[27][2]>.35||p[28][2]>.35)&&p[0][1]>0&&Math.max(p[27][1],p[28][1])<(lv.videoHeight||1e9);
+ const k=LS.m==='swing'?'swing':!full?'away':LS.m==='ready'?'ready':'set';setBan(k,...BAN[k]);
+ if(k==='ready')say('ready','Ready',5000);if(k==='away')say('away','Step back so I can see your whole body',10000)}
+function showResult(s){const r=s.res,t=r.metrics.find(m=>m.id==='tempo'),bad=r.metrics.filter(m=>areas.has(m.area)).sort((a,b)=>a.score-b.score)[0];
+ const col=r.score>=75?'var(--ok)':r.score>=50?'var(--mid)':'var(--bad)';$('#res .box').style.setProperty('--rc',col);
+ $('#rN').textContent=`Swing ${s.n}`;$('#rS').textContent=r.score;$('#rT').textContent=t?`Tempo ${t.value}`:'';
+ $('#rTip').textContent=bad&&bad.score<2?`Work on: ${bad.title.toLowerCase()} (${bad.value})`:'Nice swing — keep it up';
+ $('#res').classList.add('on');clearTimeout(resT);resT=setTimeout(()=>$('#res').classList.remove('on'),7000)}
+$('#res').onclick=()=>$('#res').classList.remove('on');
+$('#fx').onclick=stopCam;$('#frep').onclick=()=>$('#lrep').click();
+$('#fflip').onclick=()=>{const nb=$$('#lcam button').find(b=>b.dataset.c!==camFace);if(nb)nb.click()};
+$('#fvoice').onclick=()=>{$('#lvoice').click();$('#fvoice').textContent=voice?'Voice on':'Voice off'};
 seg($('#lcam'),b=>{camFace=b.dataset.c;if(lOn){stopCam();startCam()}});
 $('#lvoice').onclick=()=>{voice=!voice;$('#lvoice').setAttribute('aria-pressed',voice);$('#lvoice').textContent=voice?'Voice on':'Voice off';if(!voice&&window.speechSynthesis)speechSynthesis.cancel()};
 
@@ -441,7 +477,7 @@ async function loop(){if(!lOn)return;
   if(!lOn)return;const W=lv.videoWidth,H=lv.videoHeight,l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
   const c=pool.pop()||document.createElement('canvas'),ch=Math.round(240*H/W);if(c.width!==240||c.height!==ch){c.width=240;c.height=ch}c.getContext('2d').drawImage(lv,0,0,240,ch);
   const f={t,p,c};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep)pool.push(o.c)}
-  if(!freeze)drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null);detect(f)}
+  if(!freeze)updateBanner(f);drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null);detect(f)}
  requestAnimationFrame(loop)}
 
 function drawLive(f,img,trail){const d=DPR(),W=lc.width,H=lc.height;lx.clearRect(0,0,W,H);lx.lineCap='round';const c=lrect(),V=q=>[c.ox+q[0]*c.s,c.oy+q[1]*c.s];
@@ -474,11 +510,11 @@ function liveSnap(fr,P,i){const s=fr[i].c,c=document.createElement('canvas');c.w
  BONES.forEach(([a,b])=>{g.beginPath();g.moveTo(...Q(P[i][a]));g.lineTo(...Q(P[i][b]));g.stroke()});try{return c.toDataURL('image/jpeg',.75)}catch(e){return''}}
 function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10){lstat('Take your address');return}
  const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p})),r=SA.run(F,{hand:opts.hand,view:opts.view});
- if(r.error){lstat('Take your address');cue('Couldn’t read that one — keep your whole body in view',false,3500);return}
+ if(r.error){lstat('Take your address');cue('Couldn’t read that one — keep your whole body in view',false,3500);flash('#c2410c','Missed that one','Keep your whole body in view',3500);say('miss','Missed that one. Keep your whole body in view.',3000);return}
  fr.forEach(f=>f.keep=true);
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  swings.unshift(s);swings.forEach((o,i)=>{if(i>=3&&o.fr){o.fr.forEach(f=>{f.keep=false;if(!buf.includes(f))pool.push(f.c)});o.fr=null}});if(swings.length>20)swings.pop();
- loadSwing(s);speak(r);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
+ loadSwing(s);speak(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
 function loadSwing(s){cur=s;res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
 function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span></button>`).join('');
@@ -487,7 +523,7 @@ function speak(r){if(!voice||!window.speechSynthesis)return;const bad=r.metrics.
  const s=`Score ${r.score}.${t?' Tempo '+t.value.replace(' : ',' to ')+'.':''}${bad.length?' Work on '+bad.slice(0,2).map(m=>m.title.toLowerCase()).join(', and ')+'.':' Nice swing.'}`;
  try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(s))}catch(e){}}
 function showLive(i){const s=cur;if(!s||!s.fr||!s.fr[i]||!lOn)return;freeze=true;clearTimeout(fzT);drawLive({p:s.res.P[i]},s.fr[i].c);fzT=setTimeout(()=>freeze=false,3000)}
-$('#lrep').onclick=()=>{const s=cur;if(!s||!s.fr||!lOn)return;freeze=true;clearTimeout(fzT);let i=0;const a=s.res.ph.addr;
+$('#lrep').onclick=()=>{$('#res').classList.remove('on');const s=cur;if(!s||!s.fr||!lOn)return;freeze=true;clearTimeout(fzT);let i=0;const a=s.res.ph.addr;
  const stepR=()=>{if(i>=s.fr.length){freeze=false;return}drawLive({p:s.res.P[i]},s.fr[i].c,s.res.S.hands.slice(a,Math.max(a,i)+1));i++;fzT=setTimeout(stepR,Math.max(40,(s.F[1].t-s.F[0].t)*4000))};stepR()};
 
 /* ---------- Compare ---------- */
