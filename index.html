@@ -292,7 +292,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 14:05';
+const APPV='2026-12-05 14:15';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -511,7 +511,7 @@ async function startCam(){if(lOn){stopCam();return}
 function camErr(e){$('#lhint').textContent=(e&&e.name==='NotAllowedError'?'Camera access was refused or is blocked here.':'The camera isn’t available here.')+' Inside the Claude app the camera is always blocked — open Swing Lab from its own web address for live mode, and allow camera access when asked.'}
 function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lsum').hidden=!sess.length;lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
 $('#lvsel').onchange=e=>{store.set('swinglab.voice',e.target.value);pickVoice();talk('Hi, I’m your swing coach. Let’s go.',true)};$('#lgo').onclick=startCam;$('#ltest').onclick=()=>{audioOn();talk('Voice is working. Ready when you are.');$('#lhint').textContent='No sound? On iPhone, flip the ring/silent switch to ring (or set the Action button off Silent), then try again.'};
-const BAN={away:['#c2410c','Step back','Show your whole body, head to feet'],set:['rgba(0,0,0,.6)','Get set','Take your address and hold still'],addr:['rgba(0,0,0,.6)','Take your address','Hands together, club down \u2014 then hold still'],ready:['#15803d','Ready — swing!','Hold your finish when you’re done'],swing:['rgba(0,0,0,.55)','Swinging…',''],load:['rgba(0,0,0,.6)','Loading…','Getting your swing coach ready (first time ~20 s)']};
+const BAN={away:['#c2410c','Step back','Show your whole body, head to feet'],set:['rgba(0,0,0,.6)','Get set','Take your address and hold still'],far:['#b45309','Come closer','You\u2019re small in the picture \u2014 2\u20133 steps closer'],close:['#b45309','Step back a little','Leave room above your head for the backswing'],addr:['rgba(0,0,0,.6)','Take your address','Hands together, club down \u2014 then hold still'],ready:['#15803d','Ready — swing!','Hold your finish when you’re done'],swing:['rgba(0,0,0,.55)','Swinging…',''],load:['rgba(0,0,0,.6)','Loading…','Getting your swing coach ready (first time ~20 s)']};
 let banSt='',banUntil=0,resT=0;const lastSay={};
 function setBan(k,c,t,sub){if(banSt===k)return;banSt=k;const b=$('#ban');b.style.setProperty('--bc',c);b.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
 function flash(c,t,sub,ms){banSt='';setBan('msg',c,t,sub);banUntil=performance.now()+ms}
@@ -528,8 +528,10 @@ function talk(t,interrupt){if(!window.speechSynthesis)return;try{const ss=speech
 function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performance.now();if(lastSay[k]&&n-lastSay[k]<gap)return;lastSay[k]=n;talk(t)}
 function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(performance.now()<banUntil)return;
  const p=f.p,full=p&&p[0][2]>.5&&(p[27][2]>.35||p[28][2]>.35)&&p[0][1]>0&&Math.max(p[27][1],p[28][1])<(lv.videoHeight||1e9);
- const k=LS.m==='swing'?'swing':!full?'away':LS.m==='ready'?'ready':LS.addr?'set':'addr';setBan(k,...BAN[k]);
- if(k==='ready')sayOnce('ready','Ready');if(k==='away')sayOnce('away','Step back so I can see your whole body')}
+ const VH=lv.videoHeight||1,frac=full?(Math.max(p[27][1],p[28][1])-p[0][1])/VH:0,tooHigh=full&&p[0][1]<.14*VH,tooSmall=full&&frac<.33;
+ FR={ok:full&&!tooHigh&&!tooSmall,p};
+ const k=LS.m==='swing'?'swing':!full?'away':tooHigh?'close':tooSmall?'far':LS.m==='ready'?'ready':LS.addr?'set':'addr';setBan(k,...BAN[k]);
+ if(k==='ready')sayOnce('ready','Ready');if(k==='far')sayOnce('far','Come a couple of steps closer');if(k==='close')sayOnce('close','Step back a little, so your hands stay in the picture');if(k==='away')sayOnce('away','Step back so I can see your whole body')}
 let cycleSaid={};function sayOnce(k,t){if(cycleSaid[k])return;cycleSaid[k]=1;if(voice)talk(t)}
 function worst(r){const b=r.metrics.filter(m=>m.score===0);return(b.length?b:r.metrics.filter(m=>m.score===1)).slice(0,3)}
 function fm(r){if(focus.k==='full')return{id:'full',value:String(r.score),score:r.score>=75?2:r.score>=50?1:0};return r.metrics.find(m=>focus.ids.includes(m.id))}
@@ -585,7 +587,10 @@ async function loop(){if(!lOn)return;
   if(!freeze)updateBanner(f);drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null);detect(f)}
  requestAnimationFrame(loop)}
 
+let FR={ok:false};
 function drawLive(f,img,trail){const d=DPR(),W=lc.width,H=lc.height;lx.clearRect(0,0,W,H);lx.lineCap='round';const c=lrect(),V=q=>[c.ox+q[0]*c.s,c.oy+q[1]*c.s];
+ if(!img&&LS.m!=='swing'){const vh=lv.videoHeight||1,vw=lv.videoWidth||1,t=V([0,.16*vh]),b=V([0,.94*vh]),cxm=V([vw/2,0])[0],hw=Math.min(W*.34,(b[1]-t[1])*.32);
+  lx.setLineDash([10*d,8*d]);lx.strokeStyle=FR.ok?'rgba(47,174,99,.9)':'rgba(255,255,255,.55)';lx.lineWidth=3*d;lx.strokeRect(cxm-hw,t[1],hw*2,b[1]-t[1]);lx.setLineDash([])}
  if(img)lx.drawImage(img,c.ox,c.oy,(lv.videoWidth||img.width)*c.s,(lv.videoHeight||img.height)*c.s);
  if(!f.p)return;const p=f.p.map(V),on=a=>areas.has(a),tor=dst(mid2(f.p[11],f.p[12]),mid2(f.p[23],f.p[24]))||1;
  const ln=(a,b,col,w)=>{lx.strokeStyle=col;lx.lineWidth=w*d;lx.beginPath();lx.moveTo(...a);lx.lineTo(...b);lx.stroke()};
