@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1605"></script>
 <script>
-const APPV='2026-12-05 16:05';
+const APPV='2026-12-05 18:00';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -518,8 +518,12 @@ async function startCam(){if(lOn){stopCam();return}
  if(busy){$('#lhint').textContent='Wait for the clip analysis to finish first.';return}
  try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}if(voice)talk('Starting your session');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr();return}
- try{const port=innerHeight>innerWidth;stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFace,width:{ideal:port?720:1280},height:{ideal:port?1280:720}},audio:false})}catch(e){camErr(e);return}
- lv.srcObject=stream;try{await lv.play()}catch(e){}
+ const port=innerHeight>innerWidth,sets=[{width:{ideal:1280},height:{ideal:720}},{width:{ideal:720},height:{ideal:1280}},{aspectRatio:{ideal:port?9/16:16/9}},{}];
+ const dims=()=>new Promise(r=>{if(lv.videoWidth)return r();const h=()=>{lv.removeEventListener('loadedmetadata',h);r()};lv.addEventListener('loadedmetadata',h);setTimeout(r,1500)});
+ for(let i=0;i<sets.length;i++){let st=null;try{st=await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:camFace},sets[i]),audio:false})}catch(e){if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){camErr(e);return}continue}
+  if(stream&&stream!==st)stream.getTracks().forEach(t=>t.stop());stream=st;lv.srcObject=stream;try{await lv.play()}catch(e){}await dims();
+  if(!lv.videoWidth||(lv.videoHeight>lv.videoWidth)===port)break}
+ if(!stream){camErr();return}
  $('#lstage').classList.add('on');document.body.classList.add('fs');try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}banSt='';mirror();lOn=true;lfit();
  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  lstat('Loading the swing model…');setBan('load',...BAN.load);
