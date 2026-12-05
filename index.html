@@ -196,7 +196,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
 <style>
 .cmp2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cst{background:#000;border-radius:12px;overflow:hidden;margin-top:6px;display:grid;place-items:center;min-height:200px}
-.cst canvas{display:block;width:100%;height:auto;max-height:62vh}
+.cst canvas{display:block;width:100%;height:auto}
 .ctab{width:100%;border-collapse:collapse;font-size:15px}.ctab th,.ctab td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.ctab th:first-child,.ctab td:first-child{text-align:left}.ctab thead th{border:0;color:var(--mut);font-weight:600}
 .libl{display:grid;gap:8px}.lb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .lb .sc2{font:700 30px "Barlow Condensed",sans-serif;min-width:44px;text-align:center}.lb .mt{flex:1;min-width:150px;font-size:14px;line-height:1.35}.lb .mt b{font-size:16px}.lb button{min-height:40px;font-size:14px;padding:0 12px}
@@ -280,7 +280,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 .rvb{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;max-width:1240px;margin:0 auto;padding:12px max(4vw,12px)}
 @media(max-width:860px){.rvb{grid-template-columns:minmax(0,1fr)}}
 .rvst{background:#000;border-radius:14px;display:grid;place-items:center;overflow:hidden}
-#rvc{display:block;height:58vh;width:auto;max-width:100%}
+#rvc{display:block}
 .rvctl{margin-top:8px}
 .rvtxt h3{font-size:30px;margin:0}.rvtxt .pd{margin:4px 0 10px;color:var(--mut)}
 .ck{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -306,7 +306,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261205-1405"></script>
 <script>
-const APPV='2026-12-05 14:30';
+const APPV='2026-12-05 14:35';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -701,9 +701,9 @@ function rvChecks(s,i){const r=s.res,P=r.P,S=r.S,ph=r.ph,a=ph.addr,tor=r.torso,R
  const t=r.metrics.find(m=>m.id==='tempo');if(t)add('tempo',t.score,'Tempo',`${t.value} for the whole swing (2.5–3.6 : 1 is the target).`,null);
  return out}
 function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DPR();
- const iw=img?img.width:320,ih=img?img.height:Math.round(320*s.vh/s.vw);rc.style.aspectRatio=iw+'/'+ih;
- const cw=Math.max(1,Math.round(rc.clientWidth*d)),chh=Math.max(1,Math.round(rc.clientHeight*d));if(rc.width!==cw||rc.height!==chh){rc.width=cw;rc.height=chh}
- const W=rc.width,H=rc.height,k=W/(s.vw||1),X=q=>[s.mir?W-q[0]*k:q[0]*k,q[1]*k];rx.clearRect(0,0,W,H);
+ const ar=(s.vw&&s.vh)?s.vh/s.vw:(img?img.height/img.width:16/9),box=rc.parentElement.clientWidth||320,dw=Math.max(80,Math.min(box,innerHeight*.58/ar)),dh=dw*ar;
+ rc.style.width=dw+'px';rc.style.height=dh+'px';const cw=Math.round(dw*d),chh=Math.round(dh*d);if(rc.width!==cw||rc.height!==chh){rc.width=cw;rc.height=chh}
+ const W=rc.width,H=rc.height,kx=W/(s.vw||1),ky=H/(s.vh||1),k=kx,X=q=>[s.mir?W-q[0]*kx:q[0]*kx,q[1]*ky];rx.clearRect(0,0,W,H);
  if(img){rx.save();if(s.mir){rx.translate(W,0);rx.scale(-1,1)}rx.drawImage(img,0,0,W,H);rx.restore()}
  const r=s.res,P=r.P,S=r.S,a=r.ph.addr,tor=r.torso*k,C=P[i].map(X),A=P[a].map(X),ck=rvChecks(s,i),G='#2fae63',col=['#e5484d','#e0a800','#2fae63'];
  const line=(p1,p2,c,w,dash)=>{rx.setLineDash(dash||[]);rx.strokeStyle=c;rx.lineWidth=w*d;rx.beginPath();rx.moveTo(...p1);rx.lineTo(...p2);rx.stroke();rx.setLineDash([])};
@@ -725,7 +725,7 @@ function rvText(){if(!RV)return;const s=RV.s,i=RV.i,ph=s.res.ph,k=phaseOf(i,ph),
  const ck=rvChecks(s,i),C=['var(--bad)','var(--mid)','var(--ok)'];
  $('#rvck').innerHTML=ck.map(c=>`<li style="--c:${C[c.sc]}"><b>${c.sc===2?'✓ ':c.sc===1?'○ ':'✗ '}${esc(c.title)}</b>${esc(c.txt)}</li>`).join('')||'<li style="--c:var(--line)">Follow through and hold a balanced finish.</li>';
  $$('#rvph button').forEach(b=>b.setAttribute('aria-pressed',ph[b.dataset.k]===i))}
-new ResizeObserver(()=>rvDraw()).observe(rc);
+const rvRO=new ResizeObserver(()=>rvDraw());rvRO.observe(rc.parentElement);
 
 /* ---------- Saved swings (IndexedDB) ---------- */
 const DB={p:null,open(){if(!window.indexedDB)return Promise.reject(new Error('no idb'));return this.p||(this.p=new Promise((ok,no)=>{const r=indexedDB.open('swinglab',1);r.onupgradeneeded=()=>r.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
