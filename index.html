@@ -103,7 +103,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
 </style>
 <main class="wrap">
 <section class="pane" id="p-analyze">
- <div class="row seg" id="mode" style="margin-bottom:12px"><button data-mode="clip" aria-pressed="true">Video clip</button><button data-mode="live">Live camera</button></div>
+ <div class="row seg" id="mode" style="margin-bottom:12px"><button data-mode="live">Live camera</button><button data-mode="clip" aria-pressed="true">Video clip</button></div>
  <div class="an">
   <div>
    <div id="clipBox">
@@ -756,6 +756,7 @@ const DR=[
 ];
 $('#dr').innerHTML=DR.map(([t,s,l],i)=>`<details id="d${i}"${i?'':' open'}><summary>${t}</summary><p class="mut" style="margin:4px 0">What you’ll see: ${s}</p><ol>${l.map(x=>`<li>${x}</li>`).join('')}</ol></details>`).join('');
 drawDial(-1);
+$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==='live'));setMode(true);
 }
 </script>
 </body></html>
