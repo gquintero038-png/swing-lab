@@ -136,7 +136,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <h3 class="wh"><span>2</span>Set up your phone</h3>
      <div class="place"><svg id="pdiag" viewBox="0 0 220 160" role="img" aria-label="Where to put your phone"></svg>
       <div><p id="ptext" style="margin:0;font-weight:600"></p><ul class="pl"><li>Hip height, about 10–13 ft (3–4 m) away</li><li>Your whole body in the picture, head to feet</li><li>Hold still at address, swing, then hold your finish</li></ul></div></div>
-     <div class="row" style="margin-top:12px"><span class="row seg" id="lcam"><button data-c="user" aria-pressed="true">Front camera</button><button data-c="environment">Back camera</button></span><button id="lvoice" aria-pressed="true">Voice on</button></div>
+     <div class="row" style="margin-top:12px"><span class="row seg" id="lcam"><button data-c="user" aria-pressed="true">Front camera</button><button data-c="environment">Back camera</button></span><button id="lvoice" aria-pressed="true">Voice on</button><button id="ltest">Test voice</button></div>
      <p class="mut" style="margin:6px 0 0">Front camera lets you see the screen while you swing. No ball needed.</p>
      <button class="pri big" id="lgo">Start session</button>
      <p class="mut" id="lhint" style="margin:8px 0 0"></p>
@@ -454,7 +454,7 @@ const mirror=()=>[lv,lc].forEach(e=>e.classList.toggle('mir',camFace==='user'));
 async function startCam(){if(lOn){stopCam();return}
  areas=new Set([focus.area]);syncChips();renderFeedback();
  if(busy){$('#lhint').textContent='Wait for the clip analysis to finish first.';return}
- try{if(voice&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}
+ audioOn();if(voice)talk('Starting your session');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr();return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFace,width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){camErr(e);return}
  lv.srcObject=stream;try{await lv.play()}catch(e){}
@@ -465,12 +465,17 @@ async function startCam(){if(lOn){stopCam();return}
  LS={m:'idle',still:0};buf=[];lastH=null;spS=0;BAN.set[2]=`Working on: ${focus.t} · ${focus.target}`;banSt='';lstat('Step into frame and take your address');requestAnimationFrame(loop)}
 function camErr(e){$('#lhint').textContent=(e&&e.name==='NotAllowedError'?'Camera access was refused or is blocked here.':'The camera isn’t available here.')+' Inside the Claude app the camera is always blocked — open Swing Lab from its own web address for live mode, and allow camera access when asked.'}
 function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lsum').hidden=!sess.length;lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
-$('#lgo').onclick=startCam;
+$('#lgo').onclick=startCam;$('#ltest').onclick=()=>{audioOn();talk('Voice is working. Ready when you are.');$('#lhint').textContent='No sound? On iPhone, flip the ring/silent switch to ring (or set the Action button off Silent), then try again.'};
 const BAN={away:['#c2410c','Step back','Show your whole body, head to feet'],set:['rgba(0,0,0,.6)','Get set','Take your address and hold still'],ready:['#15803d','Ready — swing!','Hold your finish when you’re done'],swing:['rgba(0,0,0,.55)','Swinging…',''],load:['rgba(0,0,0,.6)','Loading…','Getting your swing coach ready (first time ~20 s)']};
 let banSt='',banUntil=0,resT=0;const lastSay={};
 function setBan(k,c,t,sub){if(banSt===k)return;banSt=k;const b=$('#ban');b.style.setProperty('--bc',c);b.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
 function flash(c,t,sub,ms){banSt='';setBan('msg',c,t,sub);banUntil=performance.now()+ms}
-function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performance.now();if(lastSay[k]&&n-lastSay[k]<gap)return;lastSay[k]=n;try{speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+function audioOn(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+let vPick=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();vPick=vs.find(v=>/^en[-_]US/i.test(v.lang)&&v.localService)||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){}return vPick}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
+function talk(t,interrupt){if(!window.speechSynthesis)return;try{const ss=speechSynthesis,u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1;u.volume=1;const vv=vPick||pickVoice();if(vv)u.voice=vv;
+ if(interrupt&&(ss.speaking||ss.pending)){ss.cancel();setTimeout(()=>{ss.resume();ss.speak(u)},150)}else{ss.resume();ss.speak(u)}}catch(e){}}
+function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performance.now();if(lastSay[k]&&n-lastSay[k]<gap)return;lastSay[k]=n;talk(t)}
 function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(performance.now()<banUntil)return;
  const p=f.p,full=p&&p[0][2]>.5&&(p[27][2]>.35||p[28][2]>.35)&&p[0][1]>0&&Math.max(p[27][1],p[28][1])<(lv.videoHeight||1e9);
  const k=LS.m==='swing'?'swing':!full?'away':LS.m==='ready'?'ready':'set';setBan(k,...BAN[k]);
@@ -480,7 +485,7 @@ const spoken=v=>String(v).replace(' : ',' to ').replace('%',' percent').replace(
 function fixFor(m){return m.score===2?'Great — on target':focus.fix(m)}
 function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);
  const t=m?`${focus.t}: ${spoken(m.value)}. ${m.score===2?'Great.':m.score===1?'Close. '+focus.fix(m)+'.':focus.fix(m)+'.'}`:`Couldn’t measure ${focus.t.toLowerCase()} on that one. Keep your whole body in view.`;
- try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+ talk(t,true)}
 function showResult(s){const r=s.res,m=fm(r),col=m?COL[m.score]:'var(--mut)';$('#res .box').style.setProperty('--rc',col);
  $('#rN').textContent=`Swing ${s.n} · ${focus.t}`;$('#rS').textContent=m?m.value:'–';$('#rT').textContent=focus.target;
  $('#rTip').textContent=m?fixFor(m):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=`Overall swing score ${r.score}`;
