@@ -502,7 +502,7 @@ async function startCam(){if(lOn){stopCam();return}
  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  lstat('Loading the swing model…');setBan('load',...BAN.load);
  try{lpose=await loadModel()}catch(e){lstat('');$('#lhint').textContent='The swing model couldn’t start on this device (it needs WebGL).';return}
- LS={m:'idle',still:0};buf=[];lastH=null;spS=0;BAN.set[2]=`Working on: ${focus.t} · ${focus.target}`;banSt='';lstat('Step into frame and take your address');requestAnimationFrame(loop)}
+ LS={m:'idle',still:0};buf=[];lastH=null;spS=0;cycleSaid={};BAN.set[2]=`Working on: ${focus.t} · ${focus.target}`;banSt='';lstat('Step into frame and take your address');requestAnimationFrame(loop)}
 function camErr(e){$('#lhint').textContent=(e&&e.name==='NotAllowedError'?'Camera access was refused or is blocked here.':'The camera isn’t available here.')+' Inside the Claude app the camera is always blocked — open Swing Lab from its own web address for live mode, and allow camera access when asked.'}
 function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lsum').hidden=!sess.length;lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
 $('#lvsel').onchange=e=>{store.set('swinglab.voice',e.target.value);pickVoice();talk('Hi, I’m your swing coach. Let’s go.',true)};$('#lgo').onclick=startCam;$('#ltest').onclick=()=>{audioOn();talk('Voice is working. Ready when you are.');$('#lhint').textContent='No sound? On iPhone, flip the ring/silent switch to ring (or set the Action button off Silent), then try again.'};
@@ -524,7 +524,8 @@ function say(k,t,gap){if(!voice||!window.speechSynthesis)return;const n=performa
 function updateBanner(f){if(LS.m==='swing')$('#res').classList.remove('on');if(performance.now()<banUntil)return;
  const p=f.p,full=p&&p[0][2]>.5&&(p[27][2]>.35||p[28][2]>.35)&&p[0][1]>0&&Math.max(p[27][1],p[28][1])<(lv.videoHeight||1e9);
  const k=LS.m==='swing'?'swing':!full?'away':LS.m==='ready'?'ready':LS.addr?'set':'addr';setBan(k,...BAN[k]);
- if(k==='ready')say('ready','Ready',5000);if(k==='away')say('away','Step back so I can see your whole body',10000)}
+ if(k==='ready')sayOnce('ready','Ready');if(k==='away')sayOnce('away','Step back so I can see your whole body')}
+let cycleSaid={};function sayOnce(k,t){if(cycleSaid[k])return;cycleSaid[k]=1;if(voice)talk(t)}
 function fm(r){return r.metrics.find(m=>focus.ids.includes(m.id))}
 const spoken=v=>String(v).replace(' : ',' to ').replace('%',' percent').replace('°',' degrees').replace('+','').replace('−','minus ');
 function fixFor(m){return m.score===2?'Great — on target':focus.fix(m)}
@@ -614,7 +615,7 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view});
  const tB=r.ph&&!r.error?F[r.ph.top].t-F[r.ph.addr].t:0,tD=r.ph&&!r.error?F[r.ph.imp].t-F[r.ph.top].t:0;
  if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');flash('rgba(0,0,0,.6)','Didn\u2019t catch that one','Take your address and try again',2500);return}
- fr.forEach(f=>f.keep=true);
+ fr.forEach(f=>f.keep=true);cycleSaid={};
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
  fr.forEach(f=>{try{f.c.toBlob(b=>{f.blob=b;f.keep=false;if(!buf.includes(f)&&f.c){pool.push(f.c);f.c=null}},'image/jpeg',.8)}catch(e){}});
