@@ -146,7 +146,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
     <div class="stage" id="lstage">
      <video id="live" playsinline muted autoplay></video><canvas id="lcv"></canvas><div class="phase" id="lstat"></div><div class="cue" id="lcue"></div>
      <div class="ban fsui" id="ban">Starting…</div>
-     <div class="res" id="res"><div class="box"><div class="n" id="rN"></div><div class="sc" id="rS"></div><div class="tp" id="rT"></div><div class="tip" id="rTip"></div><div class="n" id="rO" style="margin-top:10px"></div></div></div>
+     <div class="res" id="res"><div class="box"><div class="n" id="rN"></div><div class="sc" id="rS"></div><div class="tp" id="rT"></div><div class="tip" id="rTip"></div><div class="n" id="rO" style="margin-top:10px"></div><div class="tp" id="rP" style="font-size:clamp(22px,5vw,32px);margin-top:4px"></div></div></div>
      <div class="dots fsui" id="dots"></div>
      <div class="fbar fsui"><button id="fx">✕ Done</button><button id="frep">Replay</button><button id="fflip">Flip</button><button id="fvoice">Voice on</button></div>
     </div>
@@ -167,6 +167,10 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
 .chips button{min-height:38px;border-radius:99px;padding:0 12px;font-size:14px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .fb{display:grid;gap:8px;margin-top:12px}
+.pro{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--g2);margin-bottom:10px}
+.pro .pm{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pro .pm b{font:700 24px "Barlow Condensed",sans-serif}.pro .pm span{font:700 20px "Barlow Condensed",sans-serif;color:var(--g);white-space:nowrap}
+.pro p{margin:2px 0 6px;font-size:14px}.pro table{width:100%;border-collapse:collapse;font-size:14px}.pro td{padding:4px 0;border-top:1px solid var(--line)}.pro td:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pro .src{font-size:12px;color:var(--mut);margin:6px 0 0}
 .fc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;border-left:6px solid var(--c)}
 .fc .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .fc b{font-weight:600}.fc .val{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--c)}
@@ -282,7 +286,7 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
     <div class="lg2"><span><i></i>Where you should be</span><span><i class="a"></i>Where you are</span><span><i class="g"></i>Ghost = your address pose</span></div>
    </div>
   </div>
-  <div class="rvtxt"><h3 id="rvpn"></h3><p class="pd" id="rvpd"></p><ul class="ck" id="rvck"></ul></div>
+  <div class="rvtxt"><div id="rvpro"></div><h3 id="rvpn"></h3><p class="pd" id="rvpd"></p><ul class="ck" id="rvck"></ul></div>
  </div>
 </div>
 
@@ -445,13 +449,17 @@ $$('#areas button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
 syncChips();
 seg($('#hand'),b=>{opts.hand=b.dataset.v;compute()});seg($('#view'),b=>{opts.view=b.dataset.v;compute()});
 const COL=['var(--bad)','var(--mid)','var(--ok)'];
+function proCard(r){const m=SA.proMatch(r);if(!m)return'';
+ return`<div class="pro"><div class="pm"><b>Swings like ${esc(m.name)}</b><span>${m.sim}% match</span></div><p>${esc(m.why)}${m.also?` Same tempo group: ${esc(m.also)}.`:''}</p>
+ <table><tr><td class="mut">Compared with tour pros</td><td class="mut">You</td><td class="mut">&nbsp;&nbsp;Tour</td></tr>${m.rows.map(x=>`<tr><td>${x.ok?'\u2713':'\u2717'} ${x.label}</td><td style="color:${x.ok?'var(--ok)':'var(--bad)'};font-weight:600">${x.you}</td><td>&nbsp;&nbsp;${x.tour}</td></tr>`).join('')}</table>
+ <p class="src">Match is based on timing and backswing length only. Pro timings: Tour Tempo frame counts, PGA Tour/TPI and Blast Motion ranges, published Rahm and Conners data.</p></div>`}
 function renderFeedback(){const fb=$('#fb');let h='';
  if(track&&!live){const P=track.path,tor=res&&res.torso,ph=res&&!res.error&&res.ph,unit=tor?'of torso length':'of frame height',sc=tor||v.videoHeight||1;
   const mv=(i,j)=>Math.round(Math.hypot(P[j][0]-P[i][0],P[j][1]-P[i][1])/sc*100);let mx=0;P.forEach(q=>mx=Math.max(mx,Math.hypot(q[0]-P[track.start][0],q[1]-P[track.start][1])));
   h+=`<div class="fc" style="--c:${CY}"><div class="top"><b>Your tracked area</b><span class="val">${Math.round(mx/sc*100)}%</span></div><p>Furthest it moves from where you boxed it: ${Math.round(mx/sc*100)}% ${unit}.${ph?` Address → top: ${mv(ph.addr,ph.top)}%. Address → impact: ${mv(ph.addr,ph.imp)}%.`:''}</p><div class="row"><button data-clr>Remove</button></div></div>`}
  if(!res){fb.innerHTML=h||(frames.length||busy?'':'<p class="mut">Your graded checks show here: tempo, head, hips, posture, arms, knees and hand path.</p>');bindFb();return}
  if(res.error){fb.innerHTML=h+`<p>${esc(res.error)}</p><p class="mut">Tip: you can still mark Address, Top and Impact yourself below the video and the report will rebuild from your marks.</p>`;bindFb();return}
- const M=res.metrics.filter(m=>areas.has(m.area));
+ const M=res.metrics.filter(m=>areas.has(m.area));h+=proCard(res);
  h+=M.length?M.map(m=>`<div class="fc" style="--c:${COL[m.score]}"><div class="top"><b>${m.title}</b><span class="val">${m.value}</span></div><p>${m.msg}</p><div class="row"><button data-f="${m.frame}">Show me</button>${m.score<2?`<button data-d="${m.drill}">Drill</button>`:''}</div></div>`).join(''):'<p class="mut">Pick a focus area above.</p>';
  fb.innerHTML=h;bindFb()}
 function bindFb(){$$('#fb [data-f]').forEach(b=>b.onclick=()=>{jump(+b.dataset.f);$('#stage').scrollIntoView({behavior:'smooth',block:'center'})});
@@ -522,15 +530,16 @@ const spoken=v=>String(v).replace(' : ',' to ').replace('%',' percent').replace(
 function fixFor(m){return m.score===2?'Great — on target':focus.fix(m)}
 function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);
  const t=m?`${focus.t}: ${spoken(m.value)}. ${m.score===2?'Great.':m.score===1?'Close. '+focus.fix(m)+'.':focus.fix(m)+'.'}`:`Couldn’t measure ${focus.t.toLowerCase()} on that one. Keep your whole body in view.`;
- talk(t,true)}
+ const pm=SA.proMatch(r);talk(t+(pm?` Your swing is most like ${pm.name}.`:''),true)}
 function showResult(s){const r=s.res,m=fm(r),col=m?COL[m.score]:'var(--mut)';$('#res .box').style.setProperty('--rc',col);
  $('#rN').textContent=`Swing ${s.n} · ${focus.t}`;$('#rS').textContent=m?m.value:'–';$('#rT').textContent=focus.target;
- $('#rTip').textContent=m?fixFor(m):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=`Overall swing score ${r.score}`;
+ $('#rTip').textContent=m?fixFor(m):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=`Overall swing score ${r.score}`;const pm=SA.proMatch(r);$('#rP').textContent=pm?`Swings like ${pm.name}`:'';
  sess.push(m?m.score:-1);renderDots();
  $('#res').classList.add('on');clearTimeout(resT);resT=setTimeout(()=>$('#res').classList.remove('on'),6000)}
 function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var(--mid)','var(--ok)'];
  $('#dots').innerHTML=sess.length?sess.slice(-12).map(x=>`<i style="background:${x<0?'transparent':c[x]}"></i>`).join('')+`<span>&nbsp;${ok} of ${sess.length} on target</span>`:'';
- $('#lsumt').textContent=sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target. Tap a swing to see its full report.`:''}
+ const cnt={};swings.forEach(o=>{const m=SA.proMatch(o.res);if(m)cnt[m.name]=(cnt[m.name]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+ $('#lsumt').textContent=sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:''}
 const FOCUS=[
  {k:'tempo',t:'Tempo',d:'Smooth 3 : 1 rhythm',area:'tempo',view:null,ids:['tempo'],target:'Target 2.5–3.6 : 1',fix:m=>parseFloat(m.value)<2.5?'Slower back, smooth from the top':'Start down a touch sooner'},
  {k:'head',t:'Head still',d:'Stop your head moving',area:'head',view:null,ids:['headB','headD'],target:'Target: within 10%',fix:()=>'Keep your head inside the circle'},
@@ -613,7 +622,7 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
 function loadSwing(s){cur=s;res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
-function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span></button>`).join('');
+function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span><span class="mut">${esc((SA.proMatch(s.res)||{}).name||'')}</span></button>`).join('');
  $$('#lhist [data-h]').forEach(b=>b.onclick=()=>{loadSwing(swings[+b.dataset.h]);$('#lrep').disabled=!cur.fr;openReview(cur)})}
 function speak(r){if(!voice||!window.speechSynthesis)return;const bad=r.metrics.filter(m=>m.score===0&&areas.has(m.area)),t=r.metrics.find(m=>m.id==='tempo');
  const s=`Score ${r.score}.${t?' Tempo '+t.value.replace(' : ',' to ')+'.':''}${bad.length?' Work on '+bad.slice(0,2).map(m=>m.title.toLowerCase()).join(', and ')+'.':' Nice swing.'}`;
@@ -634,7 +643,7 @@ async function openReview(s){if(!s||!s.fr){return}RV={s,i:s.res.ph.addr,ghost:tr
  $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}`;
  const ph=s.res.ph;$('#rvph').innerHTML=[['addr','Address'],['top','Top'],['imp','Impact'],['fin','Finish']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
  $$('#rvph button').forEach(b=>b.onclick=()=>rvGo(ph[b.dataset.k]));
- $('#rvr').max=s.fr.length-1;$('#rvpn').textContent='Loading…';RV.imgs=await imgsOf(s);rvGo(RV.i)}
+ $('#rvr').max=s.fr.length-1;$('#rvpro').innerHTML=proCard(s.res);$('#rvpn').textContent='Loading…';RV.imgs=await imgsOf(s);rvGo(RV.i)}
 function closeReview(){stopPlay();$('#rv').hidden=true;document.body.style.overflow='';RV=null}
 $('#rvx').onclick=closeReview;
 $('#rvp').onclick=()=>{stopPlay();RV&&rvGo(RV.i-1)};$('#rvn').onclick=()=>{stopPlay();RV&&rvGo(RV.i+1)};

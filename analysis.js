@@ -132,7 +132,36 @@
       msg: hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
     const sc = M.filter(m => m.score != null);
     const score = Math.round(sc.reduce((a, m) => a + m.score, 0) / (2 * sc.length) * 100);
-    return { P, S, ph, auto, view, torso, metrics: M, score };
+    return { P, S, ph, auto, view, torso, metrics: M, score, tB, tD, ratio, hh };
   }
-  root.SwingAnalysis = { run, phases, fill, series, ang3 };
+  // Pro comparison. Timings: Tour Tempo frame groups at 30 fps (21/7, 24/8, 27/9),
+  // Jon Rahm ~0.70 s short backswing, Corey Conners 0.937 s at ~3.5:1, John Daly very long backswing.
+  const PROS = [
+    { k: 'g21', name: 'Jack Nicklaus', also: 'Gary Player, Arnold Palmer, Annika Sorenstam', tB: .70, r: 3, len: 'full', style: 'quick, crisp 21/7 tempo' },
+    { k: 'g24', name: 'Ernie Els', also: 'Sam Snead, Fred Couples, Nick Price', tB: .80, r: 3, len: 'full', style: 'smooth 24/8 tempo' },
+    { k: 'g27', name: 'Jim Furyk', also: 'Bobby Jones, David Toms', tB: .90, r: 3, len: 'full', style: 'patient 27/9 tempo' },
+    { k: 'rahm', name: 'Jon Rahm', also: '', tB: .70, r: 3, len: 'short', style: 'short, quick backswing with full power' },
+    { k: 'conners', name: 'Corey Conners', also: '', tB: .94, r: 3.5, len: 'full', style: 'slow, smooth backswing with a pause at the top' },
+    { k: 'daly', name: 'John Daly', also: '', tB: .85, r: 3, len: 'long', style: 'extra-long, full-turn backswing' }
+  ];
+  function proMatch(res) {
+    if (!res || res.error || !res.tB) return null;
+    const len = res.hh < 15 ? 'short' : res.hh > 85 ? 'long' : 'full';
+    const sc = PROS.map(p => {
+      let d = Math.abs(res.tB - p.tB) / .1 + Math.abs(res.ratio - p.r) / .5;
+      if (p.len !== len) d += (p.len === 'full' || len === 'full') ? 1.6 : 3;
+      return { p, d };
+    }).sort((a, b) => a.d - b.d);
+    const best = sc[0], sim = Math.max(5, Math.round(100 * Math.exp(-best.d / 4)));
+    const lenTxt = { short: 'short (three-quarter) backswing', full: 'full-length backswing', long: 'very long backswing' }[len];
+    const rows = [
+      { label: 'Backswing time', you: res.tB.toFixed(2) + ' s', tour: '0.65–0.85 s', ok: res.tB >= .6 && res.tB <= .95 },
+      { label: 'Downswing time', you: res.tD.toFixed(2) + ' s', tour: '0.23–0.32 s', ok: res.tD >= .2 && res.tD <= .36 },
+      { label: 'Tempo', you: res.ratio.toFixed(1) + ' : 1', tour: '≈ 3 : 1', ok: res.ratio >= 2.5 && res.ratio <= 3.6 },
+      { label: 'Address → impact', you: (res.tB + res.tD).toFixed(2) + ' s', tour: '0.93–1.20 s', ok: res.tB + res.tD >= .85 && res.tB + res.tD <= 1.3 }
+    ];
+    const why = `${res.tB.toFixed(2)} s backswing, ${res.ratio.toFixed(1)} : 1 tempo and a ${lenTxt} — closest to ${best.p.name}’s ${best.p.style}.`;
+    return { name: best.p.name, also: best.p.also, sim, why, rows, len, runnerUp: sc[1].p.name };
+  }
+  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, PROS };
 })(typeof window !== 'undefined' ? window : globalThis);
