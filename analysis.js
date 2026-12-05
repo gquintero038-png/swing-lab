@@ -127,6 +127,34 @@
       M.push({ id: 'knee', area: 'knees', title: 'Trail knee flex', value: (dk > 0 ? '+' : '') + Math.round(dk) + '°', score: grade(dk, [-12, 12], [-20, 22]), frame: ph.top, drill: 3,
         msg: dk > 12 ? 'Trail leg straightens in the backswing. Keep some flex to stay grounded.' : dk < -12 ? 'Trail knee bends more going back; keep its flex constant.' : 'Trail knee keeps its flex at the top.' });
     }
+    // ---- club (only when the shaft was found) ----
+    const K = frames.map(f => f.k || null);
+    const kAt = i => { for (const o of [0, 1, -1, 2, -2]) { const k = K[i + o]; if (k && k[2] >= 3) return k; } return null; };
+    const dv = k => [Math.cos(k[0] * Math.PI / 180), Math.sin(k[0] * Math.PI / 180)];
+    if (K.some(Boolean)) {
+      if (view === 'face') {
+        const tdir = Math.sign(A[L.s][0] - A[Tr.s][0]) || 1, k0 = kAt(ph.addr), kt = kAt(ph.top);
+        if (k0) { const d = dv(k0), lean = deg(Math.atan2(-d[0] * tdir, d[1]));
+          M.push({ id: 'clean', area: 'club', title: 'Shaft lean at address', value: Math.round(lean) + '°', score: grade(lean, [-2, 12], [-8, 20]), frame: ph.addr, drill: 4,
+            msg: lean < -2 ? 'Shaft leans away from the target at setup — hands behind the ball. Set your hands even with or slightly ahead of the ball.' : lean > 12 ? 'Lots of forward shaft lean at setup; it can de-loft the club. Hands just slightly ahead is enough.' : 'Hands slightly ahead of the clubhead — a solid setup.' }); }
+        if (kt) { const d = dv(kt), el = deg(Math.atan2(-d[1], Math.abs(d[0])));
+          M.push({ id: 'ctop', area: 'club', title: 'Club at the top', value: el > 15 ? 'Short ' + Math.round(el) + '°' : el < -15 ? 'Past ' + Math.round(-el) + '°' : 'Parallel', score: el < -25 ? 0 : el < -15 || el > 50 ? 1 : 2, frame: ph.top, drill: 10,
+            msg: el < -15 ? 'The club goes past parallel at the top (overswing). A shorter, wider backswing is easier to control.' : el > 15 ? 'The club stops short of parallel — a compact three-quarter backswing. Fine for control; turn more if you want distance.' : 'The club reaches about parallel at the top.' }); }
+      } else {
+        const bdir = Math.sign(S.hands[ph.addr][0] - hpA[0]) || 1, k0 = kAt(ph.addr);
+        const up = d => d[1] > 0 ? [-d[0], -d[1]] : d, th = d => { const u = up(d); return deg(Math.atan2(-u[1], u[0] * bdir)); };
+        if (k0) {
+          const d0 = dv(k0), plane = deg(Math.atan2(Math.abs(d0[1]), Math.abs(d0[0]))), t0 = th(d0);
+          M.push({ id: 'cplane0', area: 'club', title: 'Shaft plane at address', value: Math.round(plane) + '°', score: grade(plane, [35, 68], [28, 75]), frame: ph.addr, drill: 7,
+            msg: plane > 68 ? 'Very upright shaft at setup — you may be standing too close to the ball.' : plane < 35 ? 'Very flat shaft at setup — you may be reaching for the ball.' : 'Shaft angle at setup looks normal.' });
+          let p3 = -1; for (let i = ph.addr + 1; i < ph.top; i++) if (S.hands[i][1] <= S.sh[i][1] + .3 * (S.hip[i][1] - S.sh[i][1])) { p3 = i; break; }
+          const k3 = p3 > 0 ? kAt(p3) : null;
+          if (k3) { const diff = th(dv(k3)) - t0;
+            M.push({ id: 'cplane', area: 'club', title: 'Swing plane (backswing)', value: (diff > 0 ? '+' : '') + Math.round(diff) + '°', score: grade(diff, [-10, 10], [-20, 20]), frame: p3, drill: diff < 0 ? 0 : 9,
+              msg: diff < -10 ? 'The club is steeper than your address plane in the backswing — a common start to an over-the-top move.' : diff > 10 ? 'The club gets flatter (more behind you) than your address plane in the backswing.' : 'The shaft stays parallel to your address plane — on plane.' }); }
+        }
+      }
+    }
     const hh = nrm(S.sh[ph.top][1] - S.hands[ph.top][1]);
     M.push({ id: 'hands', area: 'hands', title: 'Hand height at the top', value: pct(hh), score: grade(hh, [10, 80], [-5, 100]), frame: ph.top, drill: 6,
       msg: hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
@@ -163,5 +191,46 @@
     const why = `${res.tB.toFixed(2)} s backswing, ${res.ratio.toFixed(1)} : 1 tempo and a ${lenTxt} — closest to ${best.p.name}’s ${best.p.style}.`;
     return { name: best.p.name, also: best.p.also, sim, why, rows, len, runnerUp: sc[1].p.name };
   }
-  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, PROS };
+  const grip = p => { const w = mid(p[15], p[16]); if (p[19] && p[20] && p[19][2] > .3 && p[20][2] > .3) { const f = mid(p[19], p[20]); return [(w[0] + f[0]) / 2, (w[1] + f[1]) / 2]; } return w; };
+  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, PROS, grip };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Club shaft finder: searches rays out from the hands for a thin straight line.
+   G: gray Uint8Array (w*h), (hx,hy) grip point, T torso length in px, excl: angles (deg) to skip (forearms), prev: last angle or null. */
+(function (root) {
+  const D = Math.PI / 180, ad = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return d; };
+  function detectClub(G, w, h, hx, hy, T, excl, prev) {
+    const r0 = .28 * T, r1 = 1.9 * T, st = Math.max(1, T / 140), off = Math.max(2, Math.round(T / 70));
+    let best = -1, bestA = null; const scores = [];
+    const step = prev != null ? 2 : 3;
+    for (let a = 0; a < 360; a += step) {
+      if (prev != null && ad(a, prev) > 50) continue;
+      if (excl.some(e => ad(a, e) < 22)) continue;
+      const c = Math.cos(a * D), s = Math.sin(a * D), px = -s, py = c;
+      const seg = [0, 0, 0, 0], sn = [0, 0, 0, 0]; let n = 0;
+      const tot = Math.floor((r1 - r0) / st);
+      for (let k = 0; k <= tot; k++) {
+        const r = r0 + k * st, x = hx + c * r, y = hy + s * r;
+        if (x < off + 1 || y < off + 1 || x >= w - off - 1 || y >= h - off - 1) break;
+        const v = G[(y | 0) * w + (x | 0)], a1 = G[((y + py * off) | 0) * w + ((x + px * off) | 0)], a2 = G[((y - py * off) | 0) * w + ((x - px * off) | 0)];
+        const q = Math.min(3, (4 * k / (tot + 1)) | 0); seg[q] += v - (a1 + a2) / 2; sn[q]++; n++;
+      }
+      if (n < 10) continue;
+      let sc = 0, used = 0;
+      for (let q = 0; q < 4; q++) if (sn[q] > 2) { sc += Math.abs(seg[q]) / sn[q]; used++; }
+      sc = used ? sc / 4 : 0; // missing segments (off-frame) count as zero
+      scores.push(sc); if (sc > best) { best = sc; bestA = a; }
+    }
+    if (bestA == null || scores.length < 5) return null;
+    const sorted = scores.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+    // length: walk the best ray while the line response holds
+    const c = Math.cos(bestA * D), s = Math.sin(bestA * D), px = -s, py = c; let len = r0, miss = 0;
+    for (let r = r0; r <= r1 * 1.15; r += st) {
+      const x = hx + c * r, y = hy + s * r; if (x < off + 1 || y < off + 1 || x >= w - off - 1 || y >= h - off - 1) break;
+      const v = G[(y | 0) * w + (x | 0)], a1 = G[((y + py * off) | 0) * w + ((x + px * off) | 0)], a2 = G[((y - py * off) | 0) * w + ((x - px * off) | 0)];
+      if (Math.abs(v - (a1 + a2) / 2) > best * .35) { len = r; miss = 0 } else if (++miss > 12) break;
+    }
+    return { a: bestA, conf: best / (med + 1), len, s: best };
+  }
+  root.SwingAnalysis = Object.assign(root.SwingAnalysis || {}, { detectClub });
 })(typeof window !== 'undefined' ? window : globalThis);
