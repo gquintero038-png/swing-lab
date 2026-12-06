@@ -318,8 +318,8 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
 
 <script src="analysis.js?v=20261206-0840"></script>
 <script>
-const APPV='2026-12-06 08:40';
-(function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
+const APPV='build 31';
+(function(){try{const el=document.getElementById('appv');if(el)el.textContent='· '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV){let n=0;try{n=+sessionStorage.getItem('sl.reload')||0}catch(e){}if(n<2){try{sessionStorage.setItem('sl.reload',n+1)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}}}).catch(()=>{})}catch(e){}})();
@@ -368,7 +368,7 @@ v.onloadedmetadata=()=>{v.playbackRate=rate;fit()};
 const seekTo=t=>new Promise(r=>{if(Math.abs(v.currentTime-t)<1e-4)return r();const h=()=>{v.removeEventListener('seeked',h);r()};v.addEventListener('seeked',h);v.currentTime=t});
 function grayNow(c){const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(v,0,0,G.w,G.h);const d=g.getImageData(0,0,G.w,G.h).data,o=new Uint8Array(G.w*G.h);for(let i=0,j=0;j<o.length;i+=4,j++)o[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;return o}
 async function analyze(id){busy=true;const dur=v.duration;if(!isFinite(dur)||!dur){status('Couldn’t read this video. Try another clip.');busy=false;return}
- const W=v.videoWidth,H=v.videoHeight;G={w:160,h:Math.max(1,Math.round(160*H/W))};const gc=document.createElement('canvas');gc.width=G.w;gc.height=G.h;const jc=document.createElement('canvas');jc.width=320;jc.height=Math.round(320*H/W);const kc=document.createElement('canvas');kc.width=Math.min(720,W);kc.height=Math.round(kc.width*H/W);
+ const W=v.videoWidth,H=v.videoHeight;G={w:160,h:Math.max(1,Math.round(160*H/W))};const gc=document.createElement('canvas');gc.width=G.w;gc.height=G.h;const jc=document.createElement('canvas');jc.width=Math.min(640,W);jc.height=Math.round(jc.width*H/W);const kc=document.createElement('canvas');kc.width=Math.min(720,W);kc.height=Math.round(kc.width*H/W);
  let pose=null;status('Loading the swing model (first time only)…',0);
  try{pose=await loadModel()}catch(e){status('The swing model couldn’t load on this device. Drawing and area tracking still work.',1)}
  if(id!==clipId)return;
@@ -380,7 +380,8 @@ async function analyze(id){busy=true;const dur=v.duration;if(!isFinite(dur)||!du
  status(null,1);busy=false;if(!pose)status('The automatic report needs the swing model, which couldn’t start on this device (it needs WebGL). Drag a box on the video to track any area, or use the drawing tools.');else if(dur>12)status('Long clip — trimming it to just the swing will sharpen the results.');
  if(pose)compute();else renderAll();
  if(res&&!res.error&&res.ph&&frames.every(f=>f.b)){const i0=Math.max(0,res.ph.addr-15),i1=Math.min(frames.length-1,res.ph.fin+15),t0=frames[i0].t,sl=frames.slice(i0,i1+1);
-  saveSwing({date:Date.now(),source:'clip',hand:opts.hand,view:opts.view,vw:W,vh:H,mir:false,F:sl.map(f=>({t:f.t-t0,p:f.p,k:f.k})),blobs:sl.map(f=>f.b)})}
+  const meta={date:Date.now(),source:'clip',hand:opts.hand,view:opts.view,vw:W,vh:H,mir:false,F:sl.map(f=>({t:f.t-t0,p:f.p,k:f.k}))};
+  saveClipZoomed(meta,sl,res.P[res.ph.addr],W,H,jc.width/W)}
  if(res&&res.ph){await snaps(id);await seekTo(frames[res.ph.addr].t)}else await seekTo(0);draw()}
 function compute(){if(!frames.length||!frames.some(f=>f.p)){res=frames.length?{error:'No golfer was detected. Film the whole body in good light.'}:null;renderAll();return}
  res=SA.run(frames,{hand:opts.hand,view:opts.view,phases:Object.keys(over).length?over:undefined});renderAll();draw()}
@@ -635,6 +636,10 @@ function setVM(m){VM=m;voice=m!=='off';store.set('swinglab.vm2',m);$$('#lvm butt
 $$('#lvm button').forEach(b=>b.onclick=()=>setVM(b.dataset.v));setTimeout(()=>setVM(VM),0);
 
 const cap=document.createElement('canvas'),capx=cap.getContext('2d',{willReadFrequently:true});
+function cropFrom(p,W,H){const ank=Math.max(p[27][1],p[28][1]),hb=Math.max(40,ank-p[0][1]),top=p[0][1]-.6*hb,bot=ank+.12*hb;let h=bot-top,w=h*.85;
+ const xs=[0,11,12,15,16,23,24,27,28].map(i=>p[i][0]),cx=(Math.min(...xs)+Math.max(...xs))/2;
+ if(w>W){w=W;h=Math.min(H,w/.85)}if(h>H){h=H;w=Math.min(W,h*.85)}const x=Math.max(0,Math.min(W-w,cx-w/2)),y=Math.max(0,Math.min(H-h,top)),ow=400;return{x,y,w,h,ow,oh:Math.round(ow*h/w)}}
+let curCrop=null;
 function clubFrame(ctx,cw,ch,p,W,H){try{const s=cw/W,g=SA.grip(p),gx=g[0]*s,gy=g[1]*s,T=dst(mid2(p[11],p[12]),mid2(p[23],p[24]))*s;if(T<15||p[15][2]<.3&&p[16][2]<.3)return null;
  const R=1.95*T,x0=Math.max(0,Math.floor(gx-R)),y0=Math.max(0,Math.floor(gy-R)),x1=Math.min(cw,Math.ceil(gx+R)),y1=Math.min(ch,Math.ceil(gy+R)),w=x1-x0,h=y1-y0;if(w<12||h<12)return null;
  const dd=ctx.getImageData(x0,y0,w,h).data,G=new Uint8Array(w*h);for(let i=0,j=0;j<G.length;i+=4,j++)G[j]=(dd[i]*77+dd[i+1]*150+dd[i+2]*29)>>8;
@@ -649,9 +654,11 @@ async function loop(){if(!lOn)return;
   if(cap.width!==cw||cap.height!==cch){cap.width=cw;cap.height=cch}capx.drawImage(lv,0,0,cw,cch);
   MP.last=null;try{await lpose.send({image:cap})}catch(e){}
   if(!lOn)return;const l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
-  const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(cap,0,0,320,ch);
+  if(LS.m==='idle'&&!LS.still)curCrop=null;else if(!curCrop&&p&&LS.still)curCrop=cropFrom(p,W,H);
+  const cr=curCrop,csc=cap.width/W,ow=cr?cr.ow:320,oh=cr?cr.oh:Math.round(320*H/W),c=pool.pop()||document.createElement('canvas');if(c.width!==ow||c.height!==oh){c.width=ow;c.height=oh}
+  if(cr)c.getContext('2d').drawImage(cap,cr.x*csc,cr.y*csc,cr.w*csc,cr.h*csc,0,0,ow,oh);else c.getContext('2d').drawImage(cap,0,0,ow,oh);
   if(lastFT){const ff=1/Math.max(.01,t-lastFT);fpsE=fpsE?fpsE*.9+ff*.1:ff}lastFT=t;if(++diagN%10===0)renderDiag();
-  const f={t,p,c,k:p?clubFrame(capx,cap.width,cap.height,p,W,H):null};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
+  const f={t,p,c,cr,k:p?clubFrame(capx,cap.width,cap.height,p,W,H):null};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
   if(!freeze)updateBanner(f);if(!freeze)drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null,true);detect(f)}
  requestAnimationFrame(loop)}
 
@@ -695,25 +702,26 @@ const MISS={analysis:'Couldn\u2019t read that swing clearly',walked:'You moved y
 let misses=[],fpsE=0,lastFT=0,diagN=0;
 function noteMiss(why){misses.push(why);flash('rgba(0,0,0,.6)','Didn’t catch that one',(MISS[why]||why)+' — take your address and try again',2500);renderDiag();try{renderDots()}catch(e){}}
 function renderDiag(){const el=$('#diag');if(el)el.textContent=`${fpsE?Math.round(fpsE)+' fps':''}${misses.length?` · ${misses.length} not counted`:''}`}
-function liveSnap(fr,P,i){const s=fr[i].c,c=document.createElement('canvas');c.width=180;c.height=Math.round(180*s.height/s.width);const g=c.getContext('2d');
+function liveSnap(fr,P,i,vw){const s=fr[i].c,c=document.createElement('canvas');c.width=180;c.height=Math.round(180*s.height/s.width);const g=c.getContext('2d');
  if(camFace==='user'){g.translate(c.width,0);g.scale(-1,1)}g.drawImage(s,0,0,c.width,c.height);
- const k=c.width/(lv.videoWidth||1),Q=q=>[q[0]*k,q[1]*k];g.lineCap='round';g.lineWidth=2;g.strokeStyle=ACC;
+ const k=c.width/(vw||lv.videoWidth||1),Q=q=>[q[0]*k,q[1]*k];g.lineCap='round';g.lineWidth=2;g.strokeStyle=ACC;
  BONES.forEach(([a,b])=>{g.beginPath();g.moveTo(...Q(P[i][a]));g.lineTo(...Q(P[i][b]));g.stroke()});try{return c.toDataURL('image/jpeg',.75)}catch(e){return''}}
-function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10){lstat('Take your address');return}
- const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p,k:f.k})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view});
+function finish(t0,t1){let fr=buf.filter(f=>f.t>=t0&&f.t<=t1);const cr0=(fr.find(f=>f.t>=t0+.8)||fr[0]||{}).cr||null;if(cr0)fr=fr.filter(f=>f.cr===cr0);if(fr.length<10){lstat('Take your address');return}
+ const zs=cr0?cr0.ow/cr0.w:1,zx=cr0?cr0.x:0,zy=cr0?cr0.y:0,vwZ=cr0?cr0.ow:lv.videoWidth,vhZ=cr0?cr0.oh:lv.videoHeight;
+ const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p&&f.p.map(q=>[(q[0]-zx)*zs,(q[1]-zy)*zs,q[2]]),k:f.k&&[f.k[0],Math.round(f.k[1]*zs),f.k[2]]})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view});
  const tB=r.ph&&!r.error?F[r.ph.top].t-F[r.ph.addr].t:0,tD=r.ph&&!r.error?F[r.ph.imp].t-F[r.ph.top].t:0;
  if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');noteMiss('analysis');return}
  fr.forEach(f=>f.keep=true);cycleSaid={};
- const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
- s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
+ const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q],vwZ));
+ s.vw=vwZ;s.vh=vhZ;s.mir=camFace==='user';s.focus=focus;
  s.date=Date.now();encodeSave(s,fr,{date:s.date,source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F});
  swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
 /* background encoding + saving so the camera never stalls */
 const WKSRC=`let db;function open(){return db||(db=new Promise((ok,no)=>{const r=indexedDB.open('swinglab',1);r.onupgradeneeded=()=>r.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
-onmessage=async e=>{const {job,meta,bms}=e.data;try{const oc=new OffscreenCanvas(bms[0].width,bms[0].height),g=oc.getContext('2d'),blobs=[];
-for(const b of bms){g.drawImage(b,0,0);b.close();blobs.push(await oc.convertToBlob({type:'image/jpeg',quality:.8}))}
+onmessage=async e=>{const {job,meta,bms,crop}=e.data;try{const oc=crop?new OffscreenCanvas(crop.ow,crop.oh):new OffscreenCanvas(bms[0].width,bms[0].height),g=oc.getContext('2d'),blobs=[];
+for(const b of bms){if(crop)g.drawImage(b,crop.x,crop.y,crop.w,crop.h,0,0,crop.ow,crop.oh);else g.drawImage(b,0,0);b.close();blobs.push(await oc.convertToBlob({type:'image/jpeg',quality:.8}))}
 meta.blobs=blobs;let id=null;try{const d=await open();id=await new Promise((ok,no)=>{const t=d.transaction('swings','readwrite'),q=t.objectStore('swings').add(meta);t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})}catch(err){}
 postMessage({job,id,blobs})}catch(err){postMessage({job,err:String(err)})}}`;
 let WK=null,wkN=0;const wkJobs={};
@@ -727,6 +735,11 @@ async function encodeSave(s,fr,meta){await idle(400);
  // fallback: encode slowly on the main thread, only between swings
  for(const f of fr){while(LS.m==='swing')await idle(200);await new Promise(res=>{try{f.c.toBlob(b=>{f.blob=b;res()},'image/jpeg',.8)}catch(e){res()}});await idle(30)}
  fr.forEach(release);if(fr.every(f=>f.blob))saveSwing(Object.assign(meta,{blobs:fr.map(f=>f.blob)}))}
+async function saveClipZoomed(meta,sl,pa,W,H,bs){const cr=cropFrom(pa,W,H),zs=cr.ow/cr.w;
+ if(WK){try{const bms=await Promise.all(sl.map(f=>createImageBitmap(f.b)));const z=Object.assign({},meta,{vw:cr.ow,vh:cr.oh,F:meta.F.map(f=>({t:f.t,p:f.p&&f.p.map(q=>[(q[0]-cr.x)*zs,(q[1]-cr.y)*zs,q[2]]),k:f.k&&[f.k[0],Math.round(f.k[1]*zs),f.k[2]]}))});
+  const job=++wkN;wkJobs[job]=res=>{if(res.id!=null)addSaved(Object.assign(z,{id:res.id,blobs:res.blobs}));else saveSwing(Object.assign(meta,{blobs:sl.map(f=>f.b)}))};
+  WK.postMessage({job,meta:z,bms,crop:{x:cr.x*bs,y:cr.y*bs,w:cr.w*bs,h:cr.h*bs,ow:cr.ow,oh:cr.oh}},bms);return}catch(e){}}
+ saveSwing(Object.assign(meta,{blobs:sl.map(f=>f.b)}))}
 async function addSaved(o){try{const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);const keys=await DB.run('readonly',st=>st.getAllKeys());
  if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}libDirty=true;renderPM();if(!$('#p-compare').hidden)renderLib()}catch(e){}}
 function loadSwing(s){cur=s;setTimeout(renderPM,0);res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
@@ -739,20 +752,18 @@ async function imgsOf(s){if(s.imgs)return s.imgs;if(!s.fr)return null;
  s.imgs=await Promise.all(s.fr.map(f=>{const src=f.c||f.blob;return src?createImageBitmap(src).catch(()=>null):null}));
  swings.forEach(o=>{if(o!==s&&o!==RV?.s)freeImgs(o)});return s.imgs}
 function freeImgs(o){if(o&&o.imgs){o.imgs.forEach(b=>{try{b&&b.close()}catch(e){}});o.imgs=null}}
-async function showLive(i){const s=cur;if(!s||!s.fr||!lOn)return;const im=await imgsOf(s);if(!im||!im[i])return;freeze=true;clearTimeout(fzT);drawLive({p:s.res.P[i]},im[i]);fzT=setTimeout(()=>freeze=false,3000)}
-$('#lrep').onclick=async()=>{$('#res').classList.remove('on');const s=cur;if(!s||!s.fr||!lOn)return;const im=await imgsOf(s);if(!im)return;freeze=true;clearTimeout(fzT);let i=0;const a=s.res.ph.addr;
- const stepR=()=>{if(i>=s.fr.length){freeze=false;return}drawLive({p:s.res.P[i]},im[i],s.res.S.hands.slice(a,Math.max(a,i)+1));i++;fzT=setTimeout(stepR,Math.max(40,(s.F[1].t-s.F[0].t)*4000))};stepR()};
-
+async function showLive(i){const s=cur;if(!s||!s.fr)return;await openReview(s);rvGo(i)}
+$('#lrep').onclick=async()=>{$('#res').classList.remove('on');const s=cur;if(!s||!s.fr)return;await openReview(s);$('#rvplay').click()};
 /* ---------- Swing review ---------- */
 const rc=$('#rvc'),rx=rc.getContext('2d');let RV=null,rvT=0;
 const PH=[['addr','Address','Athletic posture: bend from the hips, arms hanging, weight balanced.'],['back','Backswing','Turn your shoulders around a steady head. Hips turn — they don’t slide.'],['top','Top','Lead arm long, back to the target, weight loaded into the trail side.'],['down','Downswing','Start with the lower body and keep your spine angle as the arms drop.'],['imp','Impact','Hips open and moving toward the target, head steady, chest over the ball.'],['fin','Follow-through','Rotate through to a balanced finish, chest facing the target.']];
 function phaseOf(i,ph){return i<ph.top?(i<=ph.addr?0:1):i===ph.top?2:i<ph.imp?3:i===ph.imp?4:5}
-async function openReview(s){if(!s||!s.fr){return}RV={s,i:s.res.ph.addr,ghost:false,imgs:null};$('#rvg').setAttribute('aria-pressed','false');$('#rvg').textContent='Ghost off';$('#rv').hidden=false;document.body.style.overflow='hidden';
+async function openReview(s){if(!s||!s.fr){return}if(lOn)freeze=true;RV={s,i:s.res.ph.addr,ghost:false,imgs:null};$('#rvg').setAttribute('aria-pressed','false');$('#rvg').textContent='Ghost off';$('#rv').hidden=false;document.body.style.overflow='hidden';
  $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}`;
  const ph=s.res.ph;$('#rvph').innerHTML=[['addr','Address'],['top','Top'],['imp','Impact'],['fin','Finish']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
  $$('#rvph button').forEach(b=>b.onclick=()=>rvGo(ph[b.dataset.k]));
  $('#rvr').max=s.fr.length-1;$('#rvpro').innerHTML=proCard(s.res);$('#rvpn').textContent='Loading…';RV.imgs=await imgsOf(s);rvGo(RV.i)}
-function closeReview(){stopPlay();$('#rv').hidden=true;document.body.style.overflow='';RV=null}
+function closeReview(){stopPlay();freeze=false;$('#rv').hidden=true;document.body.style.overflow='';RV=null}
 $('#rvx').onclick=closeReview;
 $('#rvp').onclick=()=>{stopPlay();RV&&rvGo(RV.i-1)};$('#rvn').onclick=()=>{stopPlay();RV&&rvGo(RV.i+1)};
 $('#rvr').oninput=e=>{stopPlay();rvGo(+e.target.value)};
