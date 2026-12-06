@@ -109,8 +109,16 @@
     const vis = (...ix) => ix.every(i => A[i][2] > .3);
     const tB = ts[ph.top] - ts[ph.addr], tD = ts[ph.imp] - ts[ph.top], ratio = tB / tD;
     const M = [];
-    M.push({ id: 'tempo', area: 'tempo', title: 'Tempo', value: ratio.toFixed(1) + ' : 1', score: grade(ratio, [2.5, 3.6], [2, 4.2]), frame: ph.top, drill: 5,
-      msg: ratio < 2.5 ? `Backswing ${tB.toFixed(2)}s vs downswing ${tD.toFixed(2)}s — you’re rushing from the top.` : ratio > 3.6 ? `Backswing ${tB.toFixed(2)}s is long for a ${tD.toFixed(2)}s downswing; a smoother transition may add speed.` : `Backswing ${tB.toFixed(2)}s, downswing ${tD.toFixed(2)}s — close to the 3 : 1 rhythm good players share.` });
+    // Pro-match style mode: style checks use the pro's ranges (never wider than tour players show); fundamentals never change.
+    const SP = opts.style ? PROS.find(p => p.k === opts.style) : null, ST = (SP && STYLE[SP.k]) || {};
+    const rg = (id, g, o) => ST[id] ? ST[id] : [g, o], tuned = new Set();
+    const gr = (id, v, g, o) => { const r = rg(id, g, o); if (ST[id]) tuned.add(id); return grade(v, r[0], r[1]); };
+    const tr = rg('tempo', [2.5, 3.6], [2, 4.2])[0];
+    M.push({ id: 'tempo', area: 'tempo', title: 'Tempo', value: ratio.toFixed(1) + ' : 1', score: gr('tempo', ratio, [2.5, 3.6], [2, 4.2]), frame: ph.top, drill: 5,
+      msg: ratio < tr[0] ? `Backswing ${tB.toFixed(2)}s vs downswing ${tD.toFixed(2)}s — you’re rushing from the top.` : ratio > tr[1] ? `Backswing ${tB.toFixed(2)}s is long for a ${tD.toFixed(2)}s downswing; a smoother transition may add speed.` : `Backswing ${tB.toFixed(2)}s, downswing ${tD.toFixed(2)}s — ${SP ? 'right in ' + SP.name + '\u2019s rhythm' : 'close to the 3 : 1 rhythm good players share'}.` });
+    if (SP) { const d = tB - SP.tB;
+      M.push({ id: 'pace', area: 'tempo', title: 'Backswing pace vs ' + SP.name, value: tB.toFixed(2) + ' s', score: Math.abs(d) <= .08 ? 2 : Math.abs(d) <= .16 ? 1 : 0, frame: ph.top, drill: 5, tunedTo: SP.name,
+        msg: Math.abs(d) <= .08 ? `Your backswing takes ${tB.toFixed(2)} s, matching ${SP.name}\u2019s ${SP.style}.` : d > 0 ? `${tB.toFixed(2)} s backswing, slower than ${SP.name}\u2019s ~${SP.tB.toFixed(2)} s. Keep the same rhythm, just a touch quicker.` : `${tB.toFixed(2)} s backswing, quicker than ${SP.name}\u2019s ~${SP.tB.toFixed(2)} s. Let it breathe a little more.` }); }
 
     if (view === 'face') {
       const tdir = Math.sign(A[L.s][0] - A[Tr.s][0]) || 1;
@@ -158,8 +166,8 @@
     }
     if (A[Tr.a][2] > .3 && A[Tr.k][2] > .3) {
       const k0 = ang3(A[Tr.h], A[Tr.k], A[Tr.a]), k1 = ang3(T[Tr.h], T[Tr.k], T[Tr.a]), dk = k1 - k0;
-      M.push({ id: 'knee', area: 'knees', title: 'Trail knee flex', value: (dk > 0 ? '+' : '') + Math.round(dk) + '°', score: grade(dk, [-12, 12], [-20, 22]), frame: ph.top, drill: 3,
-        msg: dk > 12 ? 'Trail leg straightens in the backswing. Keep some flex to stay grounded.' : dk < -12 ? 'Trail knee bends more going back; keep its flex constant.' : 'Trail knee keeps its flex at the top.' });
+      M.push({ id: 'knee', area: 'knees', title: 'Trail knee flex', value: (dk > 0 ? '+' : '') + Math.round(dk) + '°', score: gr('knee', dk, [-12, 12], [-20, 22]), frame: ph.top, drill: 3,
+        msg: dk > rg('knee', [-12, 12])[0][1] ? 'Trail leg straightens in the backswing. Keep some flex to stay grounded.' : dk < -12 ? 'Trail knee bends more going back; keep its flex constant.' : 'Trail knee keeps its flex at the top.' });
     }
     // ---- club (only when the shaft was found) ----
     const K = frames.map(f => f.k || null);
@@ -174,8 +182,8 @@
           M.push({ id: 'clean', area: 'club', title: 'Shaft lean at address', value: Math.round(lean) + '°', score: grade(lean, [-2, 12], [-8, 20]), frame: ph.addr, drill: 4,
             msg: lean < -2 ? 'Shaft leans away from the target at setup — hands behind the ball. Set your hands even with or slightly ahead of the ball.' : lean > 12 ? 'Lots of forward shaft lean at setup; it can de-loft the club. Hands just slightly ahead is enough.' : 'Hands slightly ahead of the clubhead — a solid setup.' }); }
         if (kt) { const d = dv(kt), el = deg(Math.atan2(-d[1], Math.abs(d[0])));
-          M.push({ id: 'ctop', area: 'club', title: 'Club at the top', value: el > 15 ? 'Short ' + Math.round(el) + '°' : el < -15 ? 'Past ' + Math.round(-el) + '°' : 'Parallel', score: el < -25 ? 0 : el < -15 || el > 50 ? 1 : 2, frame: ph.top, drill: 10,
-            msg: el < -15 ? 'The club goes past parallel at the top (overswing). A shorter, wider backswing is easier to control.' : el > 15 ? 'The club stops short of parallel — a compact three-quarter backswing. Fine for control; turn more if you want distance.' : 'The club reaches about parallel at the top.' }); }
+          M.push({ id: 'ctop', area: 'club', title: 'Club at the top', value: el > 15 ? 'Short ' + Math.round(el) + '°' : el < -15 ? 'Past ' + Math.round(-el) + '°' : 'Parallel', score: (() => { const c = ST.ctop || [15, 25]; if (ST.ctop) tuned.add('ctop'); return el < -c[1] ? 0 : el < -c[0] || el > 50 ? 1 : 2; })(), frame: ph.top, drill: 10,
+            msg: ST.ctop && el < -15 && el >= -ST.ctop[0] ? `Past parallel at the top \u2014 normal for ${SP.name}\u2019s long, full-turn style.` : el < -15 ? 'The club goes past parallel at the top (overswing). A shorter, wider backswing is easier to control.' : el > 15 ? 'The club stops short of parallel — a compact three-quarter backswing. Fine for control; turn more if you want distance.' : 'The club reaches about parallel at the top.' }); }
       } else {
         const bdir = Math.sign(S.hands[ph.addr][0] - hpA[0]) || 1, k0 = kAt(ph.addr);
         const up = d => d[1] > 0 ? [-d[0], -d[1]] : d, th = d => { const u = up(d); return deg(Math.atan2(-u[1], u[0] * bdir)); };
@@ -191,16 +199,49 @@
         }
       }
     }
+    // ---- Juanmi drill: checkpoints, lower body first, extension, balanced finish ----
+    const H = S.hands, Hp = S.hip;
+    let p2 = -1; for (let i = ph.addr + 1; i < ph.top; i++) if (H[i][1] <= Hp[i][1]) { p2 = i; break; }
+    let p6 = -1; for (let i = ph.top + 1; i < ph.imp; i++) if (H[i][1] >= Hp[i][1] - .2 * torso) { p6 = i; break; }
+    if (view === 'face') {
+      const tdir = Math.sign(A[L.s][0] - A[Tr.s][0]) || 1;
+      if (p6 > 0) { const d6 = (Hp[p6][0] - Hp[ph.top][0]) * tdir, dI = (Hp[ph.imp][0] - Hp[ph.top][0]) * tdir;
+        if (dI > .04 * torso) { const f = Math.max(0, Math.min(1.2, d6 / dI));
+          M.push({ id: 'seq', area: 'hips', title: 'Lower body leads', value: Math.round(Math.min(1, f) * 100) + '% by delivery', score: f >= .55 ? 2 : f >= .35 ? 1 : 0, frame: p6, drill: 8, jm: 1,
+            msg: f >= .55 ? 'Your hips have done most of their shift toward the target before the hands get to hip height \u2014 the lower body is leading.' : 'The arms are starting down before the hips move. Start the downswing with a bump of the lead hip toward the target, then let the arms fall.' }); }
+      }
+      if (A[L.a][2] > .3 && A[Tr.a][2] > .3 && ph.fin > ph.imp + 1) {
+        const span = (A[L.a][0] - A[Tr.a][0]) * tdir || 1, f = (Hp[ph.fin][0] - A[Tr.a][0]) * tdir / span;
+        M.push({ id: 'finish', area: 'posture', title: 'Balanced finish', value: Math.round(f * 100) + '% on lead side', score: f >= .7 && f <= 1.2 ? 2 : f >= .5 && f <= 1.35 ? 1 : 0, frame: ph.fin, drill: 8, jm: 1,
+          msg: f < .5 ? 'You finish with your weight on the back foot. Finish tall with your belt facing the target and the back heel up.' : f > 1.2 ? 'Your hips move past the lead foot at the finish \u2014 you may be falling toward the target. Hold a balanced finish for 3 seconds.' : f < .7 ? 'Most of your weight gets to the lead side. Push it a bit further \u2014 belt to the target, back foot on its toe.' : 'Weight finishes on the lead side, balanced \u2014 a full finish.' });
+      }
+      if (K.some(Boolean)) {
+        const k2 = p2 > 0 ? kAt(p2) : null;
+        if (k2) { const d = dv(k2), el = deg(Math.atan2(-d[1], Math.abs(d[0])));
+          M.push({ id: 'p2', area: 'club', title: 'Shaft parallel going back', value: (el >= 0 ? '+' : '') + Math.round(el) + '\u00b0', score: grade(el, [-20, 25], [-35, 45]), frame: p2, drill: 9, jm: 1,
+            msg: el > 25 ? 'The club already points up when your hands reach hip height \u2014 an early wrist set. Feel a wider, lower takeaway.' : el < -20 ? 'The club still points at the ground at hip height \u2014 the wrists set late. Let them hinge a little sooner.' : 'Shaft is about parallel to the ground at hip height \u2014 on checkpoint.' }); }
+        const k6 = p6 > 0 ? kAt(p6) : null;
+        if (k6) { const g = grip(P[p6]), a = k6[0] * Math.PI / 180, head = [g[0] + Math.cos(a) * k6[1], g[1] + Math.sin(a) * k6[1]], lag = ang3(P[p6][L.s], g, head);
+          M.push({ id: 'lag', area: 'club', title: 'Lag at delivery', value: Math.round(lag) + '\u00b0', score: lag <= 115 ? 2 : lag <= 140 ? 1 : 0, frame: p6, drill: 10, jm: 1,
+            msg: lag > 140 ? 'The club has already thrown out in line with your arm at hip height (casting). Keep the wrist angle longer and let the body turn deliver it.' : lag > 115 ? 'Some lag is being lost early. Hold the wrist angle a little longer as the hands come down.' : 'Shaft and lead arm keep a strong angle at hip height \u2014 good lag.' }); }
+      }
+    }
+    let p8 = -1; for (let i = ph.imp + 1; i <= ph.fin; i++) if (H[i][1] <= Hp[i][1] - .3 * torso) { p8 = i; break; }
+    if (p8 > 0) { const E = P[p8], tE = R ? 14 : 13, tW = R ? 16 : 15;
+      if (E[Tr.s][2] > .3 && E[tE][2] > .3 && E[tW][2] > .3) { const ex = ang3(E[Tr.s], E[tE], E[tW]);
+        M.push({ id: 'ext', area: 'arms', title: 'Extension after impact', value: Math.round(ex) + '\u00b0', score: ex >= 150 ? 2 : ex >= 130 ? 1 : 0, frame: p8, drill: 6, jm: 1,
+          msg: ex >= 150 ? 'Both arms reach long toward the target after the ball.' : 'Your trail arm is folding early after impact (chicken wing). Feel both arms extend toward the target past the ball.' }); } }
     const hh = nrm(S.sh[ph.top][1] - S.hands[ph.top][1]);
-    M.push({ id: 'hands', area: 'hands', title: 'Hand height at the top', value: pct(hh), score: grade(hh, [10, 80], [-5, 100]), frame: ph.top, drill: 6,
-      msg: hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
+    M.push({ id: 'hands', area: 'hands', title: 'Hand height at the top', value: pct(hh), score: gr('hands', hh, [10, 80], [-5, 100]), frame: ph.top, drill: 6,
+      msg: SP && ST.hands && grade(hh, ST.hands[0], ST.hands[1]) === 2 ? `Hand height fits ${SP.name}\u2019s ${SP.style}.` : hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
     const BASIS = { tempo: 'tour data', hipB: 'tour data', hipI: 'tour data', ee: 'tour data', post: 'tour data', stilt: 'tour data', tilt: 'tour data',
       spine: 'coaching guideline', arm: 'coaching guideline', headB: 'coaching guideline', headI: 'coaching guideline', headD: 'coaching guideline', knee: 'coaching guideline',
-      clean: 'coaching guideline', ctop: 'coaching guideline', cplane0: 'coaching guideline', cplane: 'coaching guideline', hands: 'app estimate' };
-    M.forEach(m => m.basis = BASIS[m.id] || 'app estimate');
+      clean: 'coaching guideline', ctop: 'coaching guideline', cplane0: 'coaching guideline', cplane: 'coaching guideline', hands: 'app estimate',
+      seq: 'coaching guideline', finish: 'coaching guideline', p2: 'coaching guideline', lag: 'coaching guideline', ext: 'coaching guideline' };
+    M.forEach(m => m.basis = (tuned.has(m.id) || m.tunedTo) ? 'tuned to ' + SP.name + '\u2019s style' : BASIS[m.id] || 'app estimate');
     const sc = M.filter(m => m.score != null);
     const score = Math.round(sc.reduce((a, m) => a + m.score, 0) / (2 * sc.length) * 100);
-    return { P, S, ph, auto, view, torso, metrics: M, score, tB, tD, ratio, hh };
+    return { P, S, ph, auto, view, torso, metrics: M, score, tB, tD, ratio, hh, style: SP ? SP.name : null };
   }
   // Pro comparison. Timings: Tour Tempo frame groups at 30 fps (21/7, 24/8, 27/9),
   // Jon Rahm ~0.70 s short backswing, Corey Conners 0.937 s at ~3.5:1, John Daly very long backswing.
@@ -212,6 +253,14 @@
     { k: 'conners', name: 'Corey Conners', also: '', tB: .94, r: 3.5, len: 'full', style: 'slow, smooth backswing with a pause at the top' },
     { k: 'daly', name: 'John Daly', also: '', tB: .85, r: 3, len: 'long', style: 'extra-long, full-turn backswing' }
   ];
+  // Style ranges per pro: [good, ok]. Only style checks; each stays inside what tour players actually do.
+  const T3 = [[2.6, 3.4], [2, 4.2]];
+  const STYLE = {
+    g21: { tempo: T3 }, g24: { tempo: T3 }, g27: { tempo: T3 },
+    rahm: { tempo: T3, hands: [[-5, 60], [-15, 85]] },
+    conners: { tempo: [[2.9, 4.0], [2.3, 4.6]] },
+    daly: { tempo: T3, hands: [[30, 110], [10, 125]], ctop: [35, 50], knee: [[-12, 20], [-20, 30]] }
+  };
   function proMatch(res) {
     if (!res || res.error || !res.tB) return null;
     const len = res.hh < 15 ? 'short' : res.hh > 85 ? 'long' : 'full';
@@ -238,7 +287,7 @@
     return PROS.map(p => { let d = Math.abs(res.tB - p.tB) / .1 + Math.abs(res.ratio - p.r) / .5; if (p.len !== len) d += (p.len === 'full' || len === 'full') ? 1.6 : 3;
       return { name: p.name, also: p.also, style: p.style, sim: Math.max(1, Math.round(100 * Math.exp(-d / 4))) }; });
   }
-  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, proScores, PROS, grip };
+  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, proScores, PROS, STYLE, grip };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Club shaft finder: searches rays out from the hands for a thin straight line.

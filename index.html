@@ -154,6 +154,10 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="font-size:26px">Pro match</h3><span class="row seg" id="pmn"><button data-n="5">Last 5</button><button data-n="10" aria-pressed="true">10</button><button data-n="20">20</button></span></div>
      <p class="mut" id="pmsub" style="margin:4px 0 10px"></p><div id="pmbars"></div>
      <p class="src" style="font-size:12px;color:var(--mut);margin:8px 0 0">Based on tempo, timing and backswing length of your recent swings (live and video clips).</p>
+     <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b>Grade my swing against</b>
+      <div class="row seg" id="gmode" style="margin-top:6px"><button data-g="std">Standard</button><button data-g="pro">Follow my pro match</button></div>
+      <div id="gpro" style="margin-top:8px"><label class="f" for="gpin">Pro to follow</label><select id="gpin"></select></div>
+      <p class="mut" id="gtxt" style="font-size:13px;margin:6px 0 0"></p></div>
     </div>
     <div class="stage" id="lstage">
      <video id="live" playsinline muted autoplay></video><canvas id="lcv"></canvas><div class="phase" id="lstat"></div><div class="cue" id="lcue"></div>
@@ -316,9 +320,9 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js?v=20261206-b32"></script>
+<script src="analysis.js?v=20261206-b33"></script>
 <script>
-const APPV='build 32';
+const APPV='build 33';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -384,7 +388,7 @@ async function analyze(id){busy=true;const dur=v.duration;if(!isFinite(dur)||!du
   saveClipZoomed(meta,sl,res.P[res.ph.addr],W,H,jc.width/W)}
  if(res&&res.ph){await snaps(id);await seekTo(frames[res.ph.addr].t)}else await seekTo(0);draw()}
 function compute(){if(!frames.length||!frames.some(f=>f.p)){res=frames.length?{error:'No golfer was detected. Film the whole body in good light.'}:null;renderAll();return}
- res=SA.run(frames,{hand:opts.hand,view:opts.view,phases:Object.keys(over).length?over:undefined});renderAll();draw()}
+ res=SA.run(frames,{hand:opts.hand,view:opts.view,style:styleKey(),phases:Object.keys(over).length?over:undefined});renderAll();draw()}
 async function snaps(id){const ph=res.ph;for(const k of ['addr','top','imp','fin']){if(id!==clipId)return;await seekTo(frames[ph[k]].t);draw(true);MK[k].img=snap()}renderMarks()}
 
 /* geometry: canvas covers the video box; video content is letterboxed inside it */
@@ -527,7 +531,7 @@ function lrect(){const W=lv.videoWidth||1,H=lv.videoHeight||1,s=Math.min(lc.widt
 const mirror=()=>[lv,lc].forEach(e=>e.classList.toggle('mir',camFace==='user'));
 
 async function startCam(){if(lOn){stopCam();return}
- areas=new Set(focus.k==='full'?AREAS.map(x=>x[0]):[focus.area]);syncChips();renderFeedback();
+ areas=new Set(focus.k==='full'?AREAS.map(x=>x[0]):focus.areas||[focus.area]);syncChips();renderFeedback();
  if(busy){$('#lhint').textContent='Wait for the clip analysis to finish first.';return}
  try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}if(voice)talk('Starting your session');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr();return}
@@ -572,7 +576,8 @@ function sayOnce(k,t){const n=performance.now();
  if(VM!=='smart'||cycleSaid.frame||n-stSince<2500||(lastSaid[k]&&n-lastSaid[k]<60000))return;cycleSaid.frame=1;lastSaid[k]=n;lastAny=n;talk(t)}
 function readyBeep(){try{if(!ac)return;const t=ac.currentTime;beep(t,880);beep(t+.16,1175)}catch(e){}}
 function worst(r){const b=r.metrics.filter(m=>m.score===0);return(b.length?b:r.metrics.filter(m=>m.score===1)).slice(0,3)}
-function fm(r){if(focus.k==='full')return{id:'full',value:String(r.score),score:r.score>=75?2:r.score>=50?1:0};return r.metrics.find(m=>focus.ids.includes(m.id))}
+function fm(r){if(focus.k==='full')return{id:'full',value:String(r.score),score:r.score>=75?2:r.score>=50?1:0};
+ if(focus.multi){const M=r.metrics.filter(m=>focus.ids.includes(m.id));if(!M.length)return null;const g=M.filter(m=>m.score===2).length,w=M.slice().sort((a,b)=>a.score-b.score)[0];return{id:'multi',value:`${g} of ${M.length}`,score:g===M.length?2:g>=M.length/2?1:0,worst:w.score<2?w:null}}return r.metrics.find(m=>focus.ids.includes(m.id))}
 const spoken=v=>String(v).replace(' : ',' to ').replace('%',' percent').replace('°',' degrees').replace('+','').replace('−','minus ');
 function fixFor(m,r){if(focus.k==='full'){const w=worst(r);return w.length?'Work on: '+w.map(x=>x.title.toLowerCase()).join(', '):'Everything on track — nice swing'}return m.score===2?'Great — on target':focus.fix(m)}
 function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);if(focus.k==='full'){const w=worst(r).slice(0,2),pm=SA.proMatch(r);talk(`Score ${r.score}. ${w.length?'Work on '+w.map(x=>x.title.toLowerCase()).join(', and ')+'.':'Nice swing, everything on track.'}${pm?` Your swing is most like ${pm.name}.`:''}`,true);return}
@@ -589,11 +594,23 @@ function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var
  const mc={};misses.forEach(m=>mc[m]=(mc[m]||0)+1);
  $('#lsumt').textContent=(sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:'')+(misses.length?` Not counted: ${misses.length} (${Object.entries(mc).map(([k,v])=>(MISS[k]||k).toLowerCase()+(v>1?' \u00d7'+v:'')).join(', ')}).`:'')}
 let PMN=+store.get('swinglab.pmn',10);
+let GM=store.get('swinglab.gm','std'),GPIN=store.get('swinglab.pin',''),GLOCK=store.get('swinglab.lock','');
+const proKey=name=>(SA.PROS.find(p=>p.name===name)||{}).k||'',proName=k=>(SA.PROS.find(p=>p.k===k)||{}).name||'';
+// Follow-my-pro mode: the followed pro only changes when a different pro leads your last 10 swings by 3+ points (needs 5+ swings).
+function updLock(){const a=pmAvg(pmRecent(10));if(a.n<5)return;const top=a.rows[0],cur=a.rows.find(x=>proKey(x.name)===GLOCK);
+ if(!cur||(proKey(top.name)!==GLOCK&&top.pct-cur.pct>=3)){GLOCK=proKey(top.name);store.set('swinglab.lock',GLOCK)}}
+function styleKey(){if(GM!=='pro')return null;return GPIN||GLOCK||null}
+function renderGM(){$$('#gmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===GM));$('#gpro').hidden=GM!=='pro';
+ const n=pmAvg(pmRecent(10)).n,k=styleKey();
+ $('#gpin').innerHTML=`<option value="">Auto \u2014 my closest match${GLOCK?' (now '+esc(proName(GLOCK))+')':''}</option>`+SA.PROS.map(p=>`<option value="${p.k}"${p.k===GPIN?' selected':''}>${esc(p.name)}</option>`).join('');
+ $('#gtxt').textContent=GM==='std'?'Standard ranges from tour data and coaching guidelines. Best for fixing a specific habit.':k?`Style checks (tempo, backswing pace and length, hand height, trail knee) are tuned to ${proName(k)}\u2019s style. Fundamentals \u2014 head, sway, posture, early extension and the Juanmi checks \u2014 stay the same for everyone.`:`Make ${5-n} more swing${5-n===1?'':'s'} and the app will pick the pro you swing most like. Until then, standard ranges apply.`}
+$$('#gmode button').forEach(b=>b.onclick=()=>{GM=b.dataset.g;store.set('swinglab.gm',GM);if(GM==='pro')updLock();renderGM()});
+$('#gpin').onchange=e=>{GPIN=e.target.value;store.set('swinglab.pin',GPIN);renderGM()};
 function pmRecent(n){const seen=new Set(),out=[];swings.forEach(o=>{if(o.res&&!o.res.error){out.push({d:o.date||0,r:o.res});seen.add(o.date)}});
  LIB.forEach(o=>{if(!seen.has(o.date))out.push({d:o.date,r:o.res})});return out.sort((a,b)=>b.d-a.d).slice(0,n).map(x=>x.r)}
 function pmAvg(list){const acc={};let n=0;list.forEach(r=>{const sc=SA.proScores(r);if(!sc)return;n++;sc.forEach(x=>{(acc[x.name]=acc[x.name]||{...x,sum:0}).sum+=x.sim})});
  return{n,rows:Object.values(acc).map(x=>({name:x.name,also:x.also,style:x.style,pct:Math.round(x.sum/n)})).sort((a,b)=>b.pct-a.pct)}}
-function renderPM(){const el=$('#pmbars');if(!el)return;const now=pmRecent(PMN),cur=pmAvg(now);
+function renderPM(){const el=$('#pmbars');if(!el)return;try{updLock();renderGM()}catch(e){}const now=pmRecent(PMN),cur=pmAvg(now);
  if(!cur.n){$('#pmsub').textContent='Make a few swings and your closest pros appear here.';el.innerHTML='';return}
  const prev=pmAvg(pmRecent(PMN+1).slice(1,PMN+1)),pv={};if(prev.n&&now.length>1)prev.rows.forEach(x=>pv[x.name]=x.pct);
  $('#pmsub').textContent=`Your last ${cur.n} swing${cur.n>1?'s':''} look most like ${cur.rows[0].name}.`;
@@ -611,7 +628,9 @@ const FOCUS=[
  {k:'arm',t:'Lead arm',d:'Width at the top',area:'arms',view:null,ids:['arm'],target:'Target: 158° or more',fix:()=>'Keep the lead arm longer'},
  {k:'knee',t:'Trail knee',d:'Keep the flex going back',area:'knees',view:null,ids:['knee'],target:'Target: within 12°',fix:()=>'Keep the trail knee flexed'},
  {k:'cplane',t:'Swing plane',d:'Club on plane going back',area:'club',view:'dtl',ids:['cplane'],target:'Target: within 10° of address plane',fix:m=>parseFloat(m.value)<0?'Take it back flatter, more around you':'Take it back a bit more upright'},
- {k:'ctop',t:'Club at the top',d:'Parallel, not past it',area:'club',view:'face',ids:['ctop'],target:'Target: about parallel',fix:m=>/Past/.test(m.value)?'Stop the backswing a little sooner':'Turn a bit more for a fuller backswing'}];
+ {k:'ctop',t:'Club at the top',d:'Parallel, not past it',area:'club',view:'face',ids:['ctop'],target:'Target: about parallel',fix:m=>/Past/.test(m.value)?'Stop the backswing a little sooner':'Turn a bit more for a fuller backswing'},
+ {k:'juanmi',t:'Juanmi drill',d:'Checkpoints, lower body first, extension, finish',area:'hips',areas:['club','hips','arms','posture'],view:'face',ids:['p2','seq','lag','ext','finish'],multi:1,target:'All checkpoints green',fix:m=>m.worst?JFIX[m.worst.id]:''}];
+const JFIX={p2:'Shaft parallel to the ground at hip height going back',seq:'Start down with the lead hip, then let the arms fall',lag:'Hold the wrist angle longer on the way down',ext:'Reach both arms toward the target after the ball',finish:'Finish on the lead foot, belt to the target, back heel up'};
 let focus=FOCUS[0],sess=[];
 const VN={face:'Face-on only',dtl:'Down the line only'};
 $('#ftiles').innerHTML=FOCUS.map((f,i)=>`<button data-f="${i}" aria-pressed="${!i}"><b>${f.t}</b><span>${f.d}${f.view?' · '+VN[f.view]:''}</span></button>`).join('');
@@ -708,7 +727,7 @@ function liveSnap(fr,P,i,vw){const s=fr[i].c,c=document.createElement('canvas');
  BONES.forEach(([a,b])=>{g.beginPath();g.moveTo(...Q(P[i][a]));g.lineTo(...Q(P[i][b]));g.stroke()});try{return c.toDataURL('image/jpeg',.75)}catch(e){return''}}
 function finish(t0,t1){let fr=buf.filter(f=>f.t>=t0&&f.t<=t1);const cr0=(fr.find(f=>f.t>=t0+.8)||fr[0]||{}).cr||null;if(cr0)fr=fr.filter(f=>f.cr===cr0);if(fr.length<10){lstat('Take your address');return}
  const zs=cr0?cr0.ow/cr0.w:1,zx=cr0?cr0.x:0,zy=cr0?cr0.y:0,vwZ=cr0?cr0.ow:lv.videoWidth,vhZ=cr0?cr0.oh:lv.videoHeight;
- const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p&&f.p.map(q=>[(q[0]-zx)*zs,(q[1]-zy)*zs,q[2]]),k:f.k&&[f.k[0],Math.round(f.k[1]*zs),f.k[2]]})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view});
+ const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p&&f.p.map(q=>[(q[0]-zx)*zs,(q[1]-zy)*zs,q[2]]),k:f.k&&[f.k[0],Math.round(f.k[1]*zs),f.k[2]]})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view,style:styleKey()});
  const tB=r.ph&&!r.error?F[r.ph.top].t-F[r.ph.addr].t:0,tD=r.ph&&!r.error?F[r.ph.imp].t-F[r.ph.top].t:0;
  if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');noteMiss('analysis');return}
  fr.forEach(f=>f.keep=true);cycleSaid={};
@@ -759,8 +778,9 @@ const rc=$('#rvc'),rx=rc.getContext('2d');let RV=null,rvT=0;
 const PH=[['addr','Address','Athletic posture: bend from the hips, arms hanging, weight balanced.'],['back','Backswing','Turn your shoulders around a steady head. Hips turn — they don’t slide.'],['top','Top','Lead arm long, back to the target, weight loaded into the trail side.'],['down','Downswing','Start with the lower body and keep your spine angle as the arms drop.'],['imp','Impact','Hips open and moving toward the target, head steady, chest over the ball.'],['fin','Follow-through','Rotate through to a balanced finish, chest facing the target.']];
 function phaseOf(i,ph){return i<ph.top?(i<=ph.addr?0:1):i===ph.top?2:i<ph.imp?3:i===ph.imp?4:5}
 async function openReview(s){if(!s||!s.fr){return}if(lOn)freeze=true;RV={s,i:s.res.ph.addr,ghost:false,imgs:null};$('#rvg').setAttribute('aria-pressed','false');$('#rvg').textContent='Ghost off';$('#rv').hidden=false;document.body.style.overflow='hidden';
- $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}`;
- const ph=s.res.ph;$('#rvph').innerHTML=[['addr','Address'],['top','Top'],['imp','Impact'],['fin','Finish']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+ $('#rvt').textContent=`Swing ${s.n}`;$('#rvs').textContent=`Score ${s.res.score}${s.res.style?' \u00b7 '+s.res.style+'-style zones':''}`;
+ const ph=Object.assign({},s.res.ph),fq=id=>(s.res.metrics.find(m=>m.id===id)||{}).frame;ph.p2=fq('p2');ph.p6=fq('seq')??fq('lag');ph.p8=fq('ext');
+ $('#rvph').innerHTML=[['addr','Address'],['p2','Shaft parallel'],['top','Top'],['p6','Delivery'],['imp','Impact'],['p8','Extension'],['fin','Finish']].filter(([k])=>ph[k]!=null).map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
  $$('#rvph button').forEach(b=>b.onclick=()=>rvGo(ph[b.dataset.k]));
  $('#rvr').max=s.fr.length-1;$('#rvpro').innerHTML=proCard(s.res);$('#rvpn').textContent='Loading…';RV.imgs=await imgsOf(s);rvGo(RV.i)}
 function closeReview(){stopPlay();freeze=false;$('#rv').hidden=true;document.body.style.overflow='';RV=null}
@@ -790,6 +810,7 @@ function rvChecks(s,i){const r=s.res,P=r.P,S=r.S,ph=r.ph,a=ph.addr,tor=r.torso,R
  if(k===0){[cm('clean'),cm('cplane0')].forEach(m=>m&&add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane',m.basis))}
  if(k===1){const m=cm('cplane');if(m&&i>=m.frame)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane',m.basis)}
  if(k===2){const m=cm('ctop');if(m)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,null,m.basis);const st=cm('stilt');if(st)add('posture',st.score,st.title+' \u00b7 '+st.value,st.msg,null,st.basis)}
+ r.metrics.filter(m=>m.jm||m.id==='pace').forEach(m=>{if(m.id==='pace'?k===2:Math.abs(i-m.frame)<=1||(m.id==='finish'&&i>=m.frame))add(m.area,m.score,m.title+' \u00b7 '+m.value,m.msg,null,m.basis)});
  const t=r.metrics.find(m=>m.id==='tempo');if(t)add('tempo',t.score,'Tempo',`${t.value} for the whole swing (2.5–3.6 : 1 is the target).`,null,'tour data');
  return out}
 function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DPR();
@@ -827,7 +848,7 @@ const DB={p:null,open(){if(!window.indexedDB)return Promise.reject(new Error('no
  async run(mode,fn){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction('swings',mode),q=fn(t.objectStore('swings'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
  add(o){return this.run('readwrite',st=>st.add(o))},all(){return this.run('readonly',st=>st.getAll())},del(id){return this.run('readwrite',st=>st.delete(id))}};
 let LIB=[],libDirty=true;
-function libObj(o){const res=SA.run(o.F,{hand:o.hand,view:o.view});return Object.assign(o,{res,n:o.id,fr:o.blobs.map(b=>({blob:b}))})}
+function libObj(o){const res=SA.run(o.F,{hand:o.hand,view:o.view,style:styleKey()});return Object.assign(o,{res,n:o.id,fr:o.blobs.map(b=>({blob:b}))})}
 async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}libDirty=true;renderPM();if(!$('#p-compare').hidden)renderLib()}
 async function saveSwing(o){try{const id=await DB.add(o);o.id=id;const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);
   const keys=await DB.run('readonly',st=>st.getAllKeys());if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}
