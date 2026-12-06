@@ -186,7 +186,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
 .fc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;border-left:6px solid var(--c)}
 .fc .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .fc b{font-weight:600}.fc .val{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--c)}
-.fc p{margin:2px 0 6px;font-size:14px}
+.fc p{margin:2px 0 6px;font-size:14px}.fc .bs,.ck .bs{font-size:12px;color:var(--mut);margin:-2px 0 6px}
 .fc .row button{min-height:36px;font-size:13px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 </style>
@@ -316,9 +316,9 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js?v=20261206-0840"></script>
+<script src="analysis.js?v=20261206-b32"></script>
 <script>
-const APPV='build 31';
+const APPV='build 32';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -495,7 +495,7 @@ function renderFeedback(){const fb=$('#fb');let h='';
  if(!res){fb.innerHTML=h||(frames.length||busy?'':'<p class="mut">Your graded checks show here: tempo, head, hips, posture, arms, knees and hand path.</p>');bindFb();return}
  if(res.error){fb.innerHTML=h+`<p>${esc(res.error)}</p><p class="mut">Tip: you can still mark Address, Top and Impact yourself below the video and the report will rebuild from your marks.</p>`;bindFb();return}
  const M=res.metrics.filter(m=>areas.has(m.area));h+=proCard(res);
- h+=M.length?M.map(m=>`<div class="fc" style="--c:${COL[m.score]}"><div class="top"><b>${m.title}</b><span class="val">${m.value}</span></div><p>${m.msg}</p><div class="row"><button data-f="${m.frame}">Show me</button>${m.score<2?`<button data-d="${m.drill}">Drill</button>`:''}</div></div>`).join(''):'<p class="mut">Pick a focus area above.</p>';
+ h+=M.length?M.map(m=>`<div class="fc" style="--c:${COL[m.score]}"><div class="top"><b>${m.title}</b><span class="val">${m.value}</span></div><p>${m.msg}</p><p class="bs">Based on: ${m.basis||'app estimate'}</p><div class="row"><button data-f="${m.frame}">Show me</button>${m.score<2?`<button data-d="${m.drill}">Drill</button>`:''}</div></div>`).join(''):'<p class="mut">Pick a focus area above.</p>';
  fb.innerHTML=h;bindFb()}
 function bindFb(){$$('#fb [data-f]').forEach(b=>b.onclick=()=>{jump(+b.dataset.f);$('#stage').scrollIntoView({behavior:'smooth',block:'center'})});
  $$('#fb [data-d]').forEach(b=>b.onclick=()=>{show('drills');const d=$('#d'+b.dataset.d);d.open=true;d.scrollIntoView({behavior:'smooth'})});
@@ -774,23 +774,23 @@ document.addEventListener('keydown',e=>{if(!RV)return;if(e.key==='ArrowLeft'){st
 function rvGo(i){if(!RV)return;RV.i=Math.max(0,Math.min(RV.s.fr.length-1,i));$('#rvr').value=RV.i;rvDraw();rvText()}
 function rvChecks(s,i){const r=s.res,P=r.P,S=r.S,ph=r.ph,a=ph.addr,tor=r.torso,R=opts.hand!=='L',L=R?{s:11,e:13,w:15}:{s:12,e:14,w:16},T=R?{h:24,k:26,a:28}:{h:23,k:25,a:27};
  const A=P[a],C=P[i],k=phaseOf(i,ph),out=[],pc=v=>Math.round(v/tor*100);
- const add=(area,sc,title,txt,guide)=>out.push({area,sc,title,txt,guide});
- if(k<=4){const d=pc(dst(S.head[i],S.head[a]));add('head',d<=10?2:d<=18?1:0,d<=10?'Head steady':'Head moving',d<=10?`${d}% from where it started — inside the green circle.`:`${d}% from address. Keep it inside the green circle.`,'head')}
+ const add=(area,sc,title,txt,guide,basis)=>out.push({area,sc,title,txt,guide,basis});
+ if(k<=4){const d=pc(dst(S.head[i],S.head[a]));add('head',d<=15?2:d<=25?1:0,d<=15?'Head steady':'Head moving',d<=15?`${d}% from where it started — a little movement is normal.`:`${d}% from address. Keep it closer to the green circle.`,'head','coaching guideline')}
  if(r.view==='face'){const tdir=Math.sign(A[L.s][0]-A[R?12:11][0])||1,dx=pc((S.hip[i][0]-S.hip[a][0])*tdir);
-  if(k<=2){const sw=-dx;add('hips',Math.abs(sw)<=10?2:Math.abs(sw)<=20?1:0,Math.abs(sw)<=10?'Hips turning, not sliding':'Hips sliding',Math.abs(sw)<=10?`Within ${Math.abs(sw)}% of the green hip line.`:`Slid ${Math.abs(sw)}% ${sw>0?'away from':'toward'} the target. Turn around the green line.`,'hip')}
+  if(k<=2){const sw=-dx,g2=sw<=6&&sw>=-28;add('hips',g2?2:(sw<=14&&sw>=-40)?1:0,sw>6?'Hips sliding away from the target':sw<-28?'Hips sliding toward the target':'Hips turning, not swaying',sw>6?`${sw}% away from the green line. Tour players keep the hips level with or slightly toward the target by the top.`:sw<-28?`${-sw}% toward the target — turn more, slide less.`:`${Math.abs(sw)}% ${sw>0?'away':'toward'} — the tour pattern.`,'hip','tour data')}
   else if(k<=4){add('hips',k===4?(dx>=4&&dx<=30?2:dx>=0&&dx<=40?1:0):(dx>=0?2:1),dx>=4?'Shifting to the lead side':'Hanging back',`Hips ${dx>=0?'+':''}${dx}% toward the target${k===4?' (aim for +4% to +30% at impact)':''}.`,'hipT')}
   if(k===0){const tilt=Math.round(Math.atan2((S.hip[a][0]-S.sh[a][0])*tdir,S.hip[a][1]-S.sh[a][1])*180/Math.PI);add('posture',tilt>=2&&tilt<=15?2:1,'Spine tilt at setup',`${tilt}° away from the target (2–15° is ideal).`,null)}}
  else{const bdir=Math.sign(S.hands[a][0]-S.hip[a][0])||1,ang=j=>Math.atan2(Math.abs(S.sh[j][0]-S.hip[j][0]),S.hip[j][1]-S.sh[j][1])*180/Math.PI,a0=ang(a),ai=ang(i),loss=Math.round(a0-ai);
   if(k===0)add('posture',a0>=25&&a0<=50?2:1,'Forward bend at setup',`${Math.round(a0)}° of bend from the hips (25–50° is athletic).`,'spine');
-  else if(k<=4)add('posture',Math.abs(loss)<=6?2:Math.abs(loss)<=11?1:0,Math.abs(loss)<=6?'Posture held':loss>0?'Standing up':'Bending over',Math.abs(loss)<=6?`Spine angle within ${Math.abs(loss)}° of address — on the green line.`:`${Math.abs(loss)}° ${loss>0?'more upright':'more bent'} than address. Match the green spine line.`,'spine');
-  if(k>=1&&k<=4){const ee=pc((S.hip[i][0]-S.hip[a][0])*bdir);add('hips',ee<=5?2:ee<=12?1:0,ee<=5?'Hips staying back':'Early extension',ee<=5?'Hips on or behind the green line.':`Hips moved ${ee}% toward the ball. Keep your backside on the green line.`,'hip')}}
+  else if(k<=4)add('posture',Math.abs(loss)<=6?2:Math.abs(loss)<=11?1:0,Math.abs(loss)<=6?'Posture held':loss>0?'Standing up':'Bending over',Math.abs(loss)<=6?`Spine angle within ${Math.abs(loss)}° of address — on the green line.`:`${Math.abs(loss)}° ${loss>0?'more upright':'more bent'} than address. Match the green spine line.`,'spine','tour data');
+  if(k>=1&&k<=4){const ee=pc((S.hip[i][0]-S.hip[a][0])*bdir);add('hips',ee<=5?2:ee<=12?1:0,ee<=5?'Hips staying back':'Early extension',ee<=5?'Hips on or behind the green line.':`Hips moved ${ee}% toward the ball. Keep your backside on the green line.`,'hip','tour data')}}
  if(k>=1&&k<=3&&C[L.e][2]>.3){const el=Math.round(SA.ang3(C[L.s],C[L.e],C[L.w]));if(k===2||S.hands[i][1]<S.sh[i][1]+.5*(S.hip[i][1]-S.sh[i][1]))add('arms',el>=158?2:el>=142?1:0,el>=158?'Lead arm extended':'Lead arm bending',`${el}° at the elbow${el<158?' — the green line shows a straight arm':''}.`,el<158?'arm':null)}
  if(k>=1&&k<=2&&A[T.a][2]>.3&&A[T.k][2]>.3){const dk=Math.round(SA.ang3(C[T.h],C[T.k],C[T.a])-SA.ang3(A[T.h],A[T.k],A[T.a]));add('knees',Math.abs(dk)<=12?2:Math.abs(dk)<=20?1:0,Math.abs(dk)<=12?'Trail knee flex kept':dk>0?'Trail leg straightening':'Trail knee bending more',`${dk>0?'+':''}${dk}° vs address.`,null)}
  const cm=id=>r.metrics.find(m=>m.id===id);
- if(k===0){[cm('clean'),cm('cplane0')].forEach(m=>m&&add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane'))}
- if(k===1){const m=cm('cplane');if(m&&i>=m.frame)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane')}
- if(k===2){const m=cm('ctop');if(m)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,null)}
- const t=r.metrics.find(m=>m.id==='tempo');if(t)add('tempo',t.score,'Tempo',`${t.value} for the whole swing (2.5–3.6 : 1 is the target).`,null);
+ if(k===0){[cm('clean'),cm('cplane0')].forEach(m=>m&&add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane',m.basis))}
+ if(k===1){const m=cm('cplane');if(m&&i>=m.frame)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,'plane',m.basis)}
+ if(k===2){const m=cm('ctop');if(m)add('club',m.score,m.title+' \u00b7 '+m.value,m.msg,null,m.basis);const st=cm('stilt');if(st)add('posture',st.score,st.title+' \u00b7 '+st.value,st.msg,null,st.basis)}
+ const t=r.metrics.find(m=>m.id==='tempo');if(t)add('tempo',t.score,'Tempo',`${t.value} for the whole swing (2.5–3.6 : 1 is the target).`,null,'tour data');
  return out}
 function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DPR();
  const ar=(s.vw&&s.vh)?s.vh/s.vw:(img?img.height/img.width:16/9),box=rc.parentElement.clientWidth||320,dw=Math.max(80,Math.min(box,innerHeight*.58/ar)),dh=dw*ar;
@@ -818,7 +818,7 @@ function rvDraw(){if(!RV)return;const s=RV.s,i=RV.i,img=RV.imgs&&RV.imgs[i],d=DP
 function rvText(){if(!RV)return;const s=RV.s,i=RV.i,ph=s.res.ph,k=phaseOf(i,ph),t=(s.F[i].t-s.F[ph.addr].t);
  $('#rvpn').textContent=`${PH[k][1]}${i===ph.top||i===ph.imp||i===ph.addr?'':''}`;$('#rvpd').textContent=`${PH[k][2]} · ${t>=0?'+':''}${t.toFixed(2)} s from address`;
  const ck=rvChecks(s,i),C=['var(--bad)','var(--mid)','var(--ok)'];
- $('#rvck').innerHTML=ck.map(c=>`<li style="--c:${C[c.sc]}"><b>${c.sc===2?'✓ ':c.sc===1?'○ ':'✗ '}${esc(c.title)}</b>${esc(c.txt)}</li>`).join('')||'<li style="--c:var(--line)">Follow through and hold a balanced finish.</li>';
+ $('#rvck').innerHTML=ck.map(c=>`<li style="--c:${C[c.sc]}"><b>${c.sc===2?'✓ ':c.sc===1?'○ ':'✗ '}${esc(c.title)}</b>${esc(c.txt)}${c.basis?`<span class="bs" style="display:block;margin:4px 0 0">Based on: ${esc(c.basis)}</span>`:''}</li>`).join('')||'<li style="--c:var(--line)">Follow through and hold a balanced finish.</li>';
  $$('#rvph button').forEach(b=>b.setAttribute('aria-pressed',ph[b.dataset.k]===i))}
 const rvRO=new ResizeObserver(()=>rvDraw());rvRO.observe(rc.parentElement);
 

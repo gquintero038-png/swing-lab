@@ -115,14 +115,14 @@
     if (view === 'face') {
       const tdir = Math.sign(A[L.s][0] - A[Tr.s][0]) || 1;
       const away = nrm(-(S.head[ph.top][0] - S.head[ph.addr][0]) * tdir);
-      M.push({ id: 'headB', area: 'head', title: 'Head in backswing', value: pct(away), score: grade(Math.abs(away), [0, 12], [0, 22]), frame: ph.top, drill: 3,
-        msg: away > 12 ? 'Your head slides away from the target going back. Turn around a steady centre instead of swaying.' : away < -12 ? 'Your head moves toward the target going back (a reverse pivot). Let weight load into the trail side.' : 'Head stays centred as you turn back.' });
+      M.push({ id: 'headB', area: 'head', title: 'Head in backswing', value: pct(away), score: grade(away, [-10, 18], [-18, 28]), frame: ph.top, drill: 3,
+        msg: away > 18 ? 'Your head slides away from the target going back. Turn around a steady centre instead of swaying.' : away < -10 ? 'Your head moves toward the target going back (a reverse pivot). Let weight load into the trail side.' : 'Head stays centred as you turn back \u2014 a little drift away from the target is normal.' });
       const dy = nrm(S.head[ph.imp][1] - S.head[ph.addr][1]);
       M.push({ id: 'headI', area: 'head', title: 'Head height at impact', value: pct(-dy), score: grade(Math.abs(dy), [0, 8], [0, 15]), frame: ph.imp, drill: 4,
         msg: dy > 8 ? 'Head drops at impact — a common cause of fat shots.' : dy < -8 ? 'Head rises through impact — a common cause of thin and topped shots.' : 'Head height holds steady through impact.' });
       const sway = nrm(-(S.hip[ph.top][0] - hpA[0]) * tdir);
-      M.push({ id: 'hipB', area: 'hips', title: 'Hip sway at the top', value: pct(sway), score: grade(Math.abs(sway), [0, 10], [0, 20]), frame: ph.top, drill: 3,
-        msg: sway > 10 ? 'Hips slide away from the target instead of turning. Feel the trail hip turn behind you.' : 'Hips turn without sliding.' });
+      M.push({ id: 'hipB', area: 'hips', title: 'Hip sway at the top', value: Math.round(sway) === 0 ? 'Level' : Math.abs(Math.round(sway)) + '% ' + (sway > 0 ? 'away' : 'toward'), score: grade(sway, [-28, 6], [-40, 14]), frame: ph.top, drill: 3,
+        msg: sway > 6 ? 'Hips slide away from the target at the top \u2014 the most common amateur pattern. Tour players\u2019 hips are level with or slightly toward the target by the top.' : sway < -28 ? 'Hips slide a long way toward the target at the top. Turn more and slide less.' : 'Hips are level with or slightly toward the target at the top, like tour players.' });
       const shift = nrm((S.hip[ph.imp][0] - hpA[0]) * tdir);
       M.push({ id: 'hipI', area: 'hips', title: 'Weight shift at impact', value: pct(shift), score: grade(shift, [4, 30], [0, 40]), frame: ph.imp, drill: 8,
         msg: shift < 4 ? 'Hips haven’t moved toward the target by impact — you’re hanging back.' : shift > 30 ? 'Hips slide far past the ball; turn more and slide less.' : 'Good lateral shift toward the target before impact.' });
@@ -141,10 +141,15 @@
       const ee = nrm((S.hip[ph.imp][0] - hpA[0]) * bdir);
       M.push({ id: 'ee', area: 'hips', title: 'Early extension', value: pct(ee), score: grade(ee, [-100, 5], [-100, 12]), frame: ph.imp, drill: 2,
         msg: ee > 5 ? 'Hips move toward the ball in the downswing, which makes you stand up. Keep your backside on the line.' : 'Hips stay back as you turn through.' });
+      if (T[L.s][2] > .3 && T[Tr.s][2] > .3) {
+        const stl = deg(Math.atan2(T[L.s][1] - T[Tr.s][1], Math.abs(T[L.s][0] - T[Tr.s][0]) || 1));
+        M.push({ id: 'stilt', area: 'posture', title: 'Shoulder tilt at the top', value: Math.round(stl) + '\u00b0', score: grade(stl, [28, 50], [20, 58]), frame: ph.top, drill: 7,
+          msg: stl < 28 ? 'Shoulders turn fairly level at the top. Tour players tilt more \u2014 feel the lead shoulder move down as it turns.' : stl > 50 ? 'Very steep shoulder tilt at the top; it can cause a tilt-and-dip pattern.' : 'Shoulders tilt and turn like tour players at the top.' });
+      }
       const hm = nrm(dist(S.head[ph.imp], S.head[ph.addr]));
       const dy = nrm(S.head[ph.imp][1] - S.head[ph.addr][1]);
-      M.push({ id: 'headD', area: 'head', title: 'Head movement to impact', value: Math.round(hm) + '%', score: grade(hm, [0, 10], [0, 18]), frame: ph.imp, drill: 4,
-        msg: hm <= 10 ? 'Head stays quiet from setup to impact.' : dy < -6 ? 'Head rises before impact, usually with loss of posture.' : dy > 6 ? 'Head dips toward the ball before impact.' : 'Head moves toward or away from the ball before impact.' });
+      M.push({ id: 'headD', area: 'head', title: 'Head movement to impact', value: Math.round(hm) + '%', score: grade(hm, [0, 14], [0, 22]), frame: ph.imp, drill: 4,
+        msg: hm <= 14 ? 'Head stays quiet from setup to impact.' : dy < -6 ? 'Head rises before impact, usually with loss of posture.' : dy > 6 ? 'Head dips toward the ball before impact.' : 'Head moves toward or away from the ball before impact.' });
     }
     if (vis(L.s, L.e, L.w) || T[L.e][2] > .3) {
       const el = ang3(T[L.s], T[L.e], T[L.w]);
@@ -189,6 +194,10 @@
     const hh = nrm(S.sh[ph.top][1] - S.hands[ph.top][1]);
     M.push({ id: 'hands', area: 'hands', title: 'Hand height at the top', value: pct(hh), score: grade(hh, [10, 80], [-5, 100]), frame: ph.top, drill: 6,
       msg: hh < 10 ? 'Hands finish below shoulder height — a short backswing. Fine for control; for distance, turn more.' : 'Hands reach well above the shoulders at the top.' });
+    const BASIS = { tempo: 'tour data', hipB: 'tour data', hipI: 'tour data', ee: 'tour data', post: 'tour data', stilt: 'tour data', tilt: 'tour data',
+      spine: 'coaching guideline', arm: 'coaching guideline', headB: 'coaching guideline', headI: 'coaching guideline', headD: 'coaching guideline', knee: 'coaching guideline',
+      clean: 'coaching guideline', ctop: 'coaching guideline', cplane0: 'coaching guideline', cplane: 'coaching guideline', hands: 'app estimate' };
+    M.forEach(m => m.basis = BASIS[m.id] || 'app estimate');
     const sc = M.filter(m => m.score != null);
     const score = Math.round(sc.reduce((a, m) => a + m.score, 0) / (2 * sc.length) * 100);
     return { P, S, ph, auto, view, torso, metrics: M, score, tB, tD, ratio, hh };
