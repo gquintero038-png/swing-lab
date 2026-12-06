@@ -75,6 +75,7 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .pmr .pc small{font:600 13px Inter,sans-serif;margin-left:6px}.pmr .bar2{grid-column:1/-1;height:12px;border-radius:9px;background:var(--g2);overflow:hidden}
 .pmr .bar2 i{display:block;height:100%;border-radius:9px;background:var(--mid);transition:width .5s}.pmr.top .bar2 i{background:var(--g)}
 .pmr .al{grid-column:1/-1;font-size:12px;color:var(--mut)}
+.diag{position:absolute;right:10px;bottom:178px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 .dots{position:absolute;left:0;right:0;bottom:100px;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 1px 3px #000}
 .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block}
 body.fs{overflow:hidden}
@@ -158,7 +159,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <video id="live" playsinline muted autoplay></video><canvas id="lcv"></canvas><div class="phase" id="lstat"></div><div class="cue" id="lcue"></div>
      <div class="ban fsui" id="ban">Starting…</div>
      <div class="res" id="res"><div class="box"><div class="n" id="rN"></div><div class="sc" id="rS"></div><div class="tp" id="rT"></div><div class="tip" id="rTip"></div><div class="n" id="rO" style="margin-top:10px"></div><div class="tp" id="rP" style="font-size:clamp(22px,5vw,32px);margin-top:4px"></div></div></div>
-     <div class="dots fsui" id="dots"></div>
+     <div class="dots fsui" id="dots"></div><div class="diag fsui" id="diag"></div>
      <div class="fbar fsui"><button id="fx">✕ Done</button><button id="frep">Replay</button><button id="fflip">Flip</button><button id="fvoice">Voice on</button></div>
     </div>
     <div class="card" id="lsum" hidden style="margin-top:12px"><h3 style="font-size:24px">This session</h3><p class="mut" id="lsumt" style="margin:2px 0 0"></p><p style="margin:6px 0 0;font-weight:600">Tap a swing to review it frame by frame.</p><div class="hist" id="lhist"></div><button id="lrep" hidden disabled>Replay</button></div>
@@ -315,9 +316,9 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js?v=20261206-0750"></script>
+<script src="analysis.js?v=20261206-0840"></script>
 <script>
-const APPV='2026-12-06 07:50';
+const APPV='2026-12-06 08:40';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -539,9 +540,9 @@ async function startCam(){if(lOn){stopCam();return}
  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
  lstat('Loading the swing model…');setBan('load',...BAN.load);
  try{lpose=await loadModel()}catch(e){lstat('');$('#lhint').textContent='The swing model couldn’t start on this device (it needs WebGL).';return}
- LS={m:'idle',still:0};buf=[];lastH=null;spS=0;cycleSaid={};sessSaid={};BAN.set[2]=`Working on: ${focus.t} · ${focus.target}`;banSt='';lstat('Step into frame and take your address');requestAnimationFrame(loop)}
+ LS={m:'idle',still:0};buf=[];lastH=null;spS=0;cycleSaid={};sessSaid={};misses=[];fpsE=0;lastFT=0;renderDiag();BAN.set[2]=`Working on: ${focus.t} · ${focus.target}`;banSt='';lstat('Step into frame and take your address');requestAnimationFrame(loop)}
 function camErr(e){$('#lhint').textContent=(e&&e.name==='NotAllowedError'?'Camera access was refused or is blocked here.':'The camera isn’t available here.')+' Inside the Claude app the camera is always blocked — open Swing Lab from its own web address for live mode, and allow camera access when asked.'}
-function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lsum').hidden=!sess.length;lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
+function stopCam(){lOn=false;document.body.classList.remove('fs');$('#res').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;lv.srcObject=null;$('#lstage').classList.remove('on');$('#lsum').hidden=!(sess.length||misses.length);lstat('');cue('');try{wl&&wl.release()}catch(e){}wl=null}
 $('#lvsel').onchange=e=>{store.set('swinglab.voice',e.target.value);pickVoice();talk('Hi, I’m your swing coach. Let’s go.',true)};$('#lgo').onclick=startCam;$('#ltest').onclick=()=>{audioOn();talk('Voice is working. Ready when you are.');$('#lhint').textContent='No sound? On iPhone, flip the ring/silent switch to ring (or set the Action button off Silent), then try again.'};
 const BAN={away:['#c2410c','Step back','Show your whole body, head to feet'],set:['rgba(0,0,0,.6)','Get set','Take your address and hold still'],far:['#b45309','Come closer','You\u2019re small in the picture \u2014 2\u20133 steps closer'],close:['#b45309','Step back a little','Leave room above your head for the backswing'],addr:['rgba(0,0,0,.6)','Take your address','Hands together, club down \u2014 then hold still'],ready:['#15803d','Ready — swing!','Hold your finish when you’re done'],swing:['rgba(0,0,0,.55)','Swinging…',''],load:['rgba(0,0,0,.6)','Loading…','Getting your swing coach ready (first time ~20 s)']};
 let banSt='',banUntil=0,resT=0;const lastSay={};
@@ -584,7 +585,8 @@ function showResult(s){const r=s.res,m=fm(r),col=m?COL[m.score]:'var(--mut)';$('
 function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var(--mid)','var(--ok)'];
  $('#dots').innerHTML=sess.length?sess.slice(-12).map(x=>`<i style="background:${x<0?'transparent':c[x]}"></i>`).join('')+`<span>&nbsp;${ok} of ${sess.length} on target</span>`:'';
  const cnt={};swings.forEach(o=>{const m=SA.proMatch(o.res);if(m)cnt[m.name]=(cnt[m.name]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
- $('#lsumt').textContent=sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:''}
+ const mc={};misses.forEach(m=>mc[m]=(mc[m]||0)+1);
+ $('#lsumt').textContent=(sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:'')+(misses.length?` Not counted: ${misses.length} (${Object.entries(mc).map(([k,v])=>(MISS[k]||k).toLowerCase()+(v>1?' \u00d7'+v:'')).join(', ')}).`:'')}
 let PMN=+store.get('swinglab.pmn',10);
 function pmRecent(n){const seen=new Set(),out=[];swings.forEach(o=>{if(o.res&&!o.res.error){out.push({d:o.date||0,r:o.res});seen.add(o.date)}});
  LIB.forEach(o=>{if(!seen.has(o.date))out.push({d:o.date,r:o.res})});return out.sort((a,b)=>b.d-a.d).slice(0,n).map(x=>x.r)}
@@ -648,6 +650,7 @@ async function loop(){if(!lOn)return;
   MP.last=null;try{await lpose.send({image:cap})}catch(e){}
   if(!lOn)return;const l=MP.last,p=l?l.map(q=>[q.x*W,q.y*H,q.visibility??1]):null;
   const c=pool.pop()||document.createElement('canvas'),ch=Math.round(320*H/W);if(c.width!==320||c.height!==ch){c.width=320;c.height=ch}c.getContext('2d').drawImage(cap,0,0,320,ch);
+  if(lastFT){const ff=1/Math.max(.01,t-lastFT);fpsE=fpsE?fpsE*.9+ff*.1:ff}lastFT=t;if(++diagN%10===0)renderDiag();
   const f={t,p,c,k:p?clubFrame(capx,cap.width,cap.height,p,W,H):null};buf.push(f);while(buf.length&&t-buf[0].t>8){const o=buf.shift();if(!o.keep&&o.c){pool.push(o.c);o.c=null}}
   if(!freeze)updateBanner(f);if(!freeze)drawLive(f,null,LS.m==='swing'?buf.filter(b=>b.t>=LS.start&&b.p).map(b=>mid2(b.p[15],b.p[16])):null,true);detect(f)}
  requestAnimationFrame(loop)}
@@ -669,22 +672,29 @@ function drawLive(f,img,trail,lf){const d=DPR(),W=lc.width,H=lc.height;lx.clearR
   if(sw&&out&&!LS.headOut){LS.headOut=true;cue('Head moved',false,1800)}}}
 
 function detect(f){const p=f.p;if(!p||(p[15][2]<.2&&p[16][2]<.2))return;
- const h=mid2(p[15],p[16]),sh=mid2(p[11],p[12]),hip=mid2(p[23],p[24]),tor=dst(sh,hip)||1,ank=mid2(p[27],p[28]);
- if(lastH){const sp=dst(h,lastH.h)/tor/Math.max(.01,f.t-lastH.t);spS=.6*spS+.4*sp}lastH={h,t:f.t};
- const still=spS<.7,together=dst(p[15],p[16])<.5*tor,addr=together&&h[1]>hip[1]-.15*tor,high=h[1]<sh[1]+.35*(hip[1]-sh[1]);
+ const h=mid2(p[15],p[16]),sh=mid2(p[11],p[12]),hip=mid2(p[23],p[24]),tor=dst(sh,hip)||1,ank=mid2(p[27],p[28]),ankVis=Math.min(p[27][2],p[28][2])>.5;
+ let sp=0;if(lastH){sp=dst(h,lastH.h)/tor/Math.max(.02,f.t-lastH.t);spS=.5*spS+.5*sp}lastH={h,t:f.t};
+ const still=spS<1,together=dst(p[15],p[16])<.6*tor,addr=together&&h[1]>hip[1]-.3*tor,high=LS.m==='swing'&&ref?(ref.h[1]-h[1])>.9*ref.tor:false,low=ref?h[1]>ref.h[1]-.35*ref.tor:h[1]>hip[1]-.3*tor;
  LS.addr=addr;
  if(LS.m!=='swing'){
-  if(still&&addr){if(!LS.still)LS.still=f.t;if(f.t-LS.still>.8){if(LS.m!=='ready'){LS.m='ready';lstat('Ready')}ref={head:[p[0][0],p[0][1]],tor,ank}}}
+  if(still&&addr){if(!LS.still)LS.still=f.t;if(f.t-LS.still>.6){if(LS.m!=='ready'){LS.m='ready';lstat('Ready')}ref={head:[p[0][0],p[0][1]],tor,ank,ankVis,h}}}
   else{LS.still=0;
-   if(LS.m==='ready'&&spS>1.2&&together){LS={m:'swing',start:f.t,peak:spS,top:0,imp:0,still:0};try{speechSynthesis.cancel()}catch(e){}}
-   else if(LS.m==='ready'&&!addr)LS={m:'idle',still:0}}
- }else{const el=f.t-LS.start;LS.peak=Math.max(LS.peak,spS);
-  const walk=ref&&dst(ank,ref.ank)>.6*ref.tor;
-  if(high&&!LS.imp)LS.top=f.t;
-  if(LS.top&&!LS.imp&&f.t>LS.top&&h[1]>hip[1]-.15*tor)LS.imp=f.t;
-  if(walk||(!LS.top&&el>3)||(LS.top&&!LS.imp&&f.t-LS.top>1.5)||el>6){LS={m:'idle',still:0};return}
-  if(LS.imp&&((still&&f.t-LS.imp>.4)||f.t-LS.imp>2.2)){const ok=LS.peak>=6&&LS.imp-LS.top<.8,st=LS.start;LS={m:'idle',still:0};if(ok)finish(st-.8,f.t)}}}
+   if(LS.m==='ready'&&ref&&dst(h,ref.h)>.25*ref.tor){LS={m:'swing',start:f.t,peak:sp,top:0,imp:0,still:0,addr};try{speechSynthesis.cancel()}catch(e){}}
+   else if(LS.m==='ready'&&!addr&&!(ref&&dst(h,ref.h)>.25*ref.tor))LS={m:'idle',still:0}}
+ }else{const el=f.t-LS.start;LS.peak=Math.max(LS.peak,sp);
+  const walk=ref&&ref.ankVis&&ankVis&&dst(ank,ref.ank)>.8*ref.tor;
+  if(high&&!LS.imp&&!LS.dn)LS.top=f.t;
+  if(LS.top&&!LS.imp&&f.t>LS.top){if(!high||LS.dn){LS.dn=1;if(LS.lo==null||h[1]>LS.lo){LS.lo=h[1];LS.loT=f.t}}
+   if(low)LS.imp=f.t;else if(LS.dn&&LS.lo>ref.h[1]-.8*ref.tor&&h[1]<LS.lo-.2*ref.tor)LS.imp=LS.loT}
+  const why=walk?'walked':(!LS.top&&el>3.5)?'no top':(LS.top&&!LS.imp&&f.t-LS.top>1.5)?'no impact':el>7?'too long':'';
+  if(why){LS={m:'idle',still:0};if(typeof noteMiss==='function'&&why!=='no top')noteMiss(why);return}
+  if(LS.imp&&((still&&f.t-LS.imp>.3)||f.t-LS.imp>1.8)){const down=LS.imp-LS.top,back=LS.top-LS.start,ok=LS.peak>=2.5&&down<1&&down<=back+.15,st=LS.start;LS={m:'idle',still:0};
+   if(ok)finish(st-.8,f.t);else if(typeof noteMiss==='function')noteMiss(down>=1||down>back+.15?'downswing too slow':'too slow')}}}
 
+const MISS={analysis:'Couldn\u2019t read that swing clearly',walked:'You moved your feet',  'no impact':'Couldn’t see the downswing','downswing too slow':'Downswing looked too slow','too slow':'Swing looked too slow','too long':'Took too long'};
+let misses=[],fpsE=0,lastFT=0,diagN=0;
+function noteMiss(why){misses.push(why);flash('rgba(0,0,0,.6)','Didn’t catch that one',(MISS[why]||why)+' — take your address and try again',2500);renderDiag();try{renderDots()}catch(e){}}
+function renderDiag(){const el=$('#diag');if(el)el.textContent=`${fpsE?Math.round(fpsE)+' fps':''}${misses.length?` · ${misses.length} not counted`:''}`}
 function liveSnap(fr,P,i){const s=fr[i].c,c=document.createElement('canvas');c.width=180;c.height=Math.round(180*s.height/s.width);const g=c.getContext('2d');
  if(camFace==='user'){g.translate(c.width,0);g.scale(-1,1)}g.drawImage(s,0,0,c.width,c.height);
  const k=c.width/(lv.videoWidth||1),Q=q=>[q[0]*k,q[1]*k];g.lineCap='round';g.lineWidth=2;g.strokeStyle=ACC;
@@ -692,7 +702,7 @@ function liveSnap(fr,P,i){const s=fr[i].c,c=document.createElement('canvas');c.w
 function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10){lstat('Take your address');return}
  const base=fr[0].t,F=fr.map(f=>({t:f.t-base,p:f.p,k:f.k})),r=SA.run(F,{hand:opts.hand,view:focus.view||opts.view});
  const tB=r.ph&&!r.error?F[r.ph.top].t-F[r.ph.addr].t:0,tD=r.ph&&!r.error?F[r.ph.imp].t-F[r.ph.top].t:0;
- if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');flash('rgba(0,0,0,.6)','Didn\u2019t catch that one','Take your address and try again',2500);return}
+ if(r.error||tB<.35||tB>3||tD<.08||tD>.8){lstat('Take your address');noteMiss('analysis');return}
  fr.forEach(f=>f.keep=true);cycleSaid={};
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;

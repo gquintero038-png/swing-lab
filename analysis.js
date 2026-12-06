@@ -32,7 +32,33 @@
     return { hands: sm, head: P.map(p => [p[0][0], p[0][1]]), hip: P.map(p => mid(p[23], p[24])), sh: P.map(p => mid(p[11], p[12])) };
   }
 
+  function phasesPos(S, ts) {
+    const H = S.hands, n = H.length; if (n < 6) return null;
+    let base = H[0][1]; for (let i = 0; i < Math.min(n, 4); i++) base = Math.max(base, H[i][1]);
+    let ymin = Infinity; H.forEach(h => ymin = Math.min(ymin, h[1])); const range = base - ymin; if (range <= 0) return null;
+    // top: first high point (risen > 40% of range) followed by a real drop
+    let top = -1;
+    for (let i = 1; i < n - 1; i++) {
+      if (base - H[i][1] < .4 * range) continue;
+      if (H[i][1] <= H[i - 1][1] && H[i][1] <= H[i + 1][1]) {
+        let drop = 0; for (let j = i + 1; j < n; j++) drop = Math.max(drop, H[j][1] - H[i][1]);
+        if (drop > .3 * (base - H[i][1])) { top = i; break; }
+      }
+    }
+    if (top < 1) return null;
+    // impact: lowest point after the top, before the hands rise again into the follow-through
+    let imp = top + 1, lo = H[top + 1] ? H[top + 1][1] : -1;
+    for (let j = top + 1; j < n; j++) { if (H[j][1] >= lo) { lo = H[j][1]; imp = j; } else if (lo - H[j][1] > .2 * range) break; }
+    if (imp <= top || lo - H[top][1] < .3 * (base - H[top][1])) return null;
+    const near = base - .15 * (base - H[top][1]); let addr = 0;
+    for (let i = top - 1; i >= 0; i--) if (H[i][1] >= near) { addr = i; break; }
+    const sp = H.map((h, i) => i ? Math.hypot(h[0] - H[i - 1][0], h[1] - H[i - 1][1]) / Math.max(1e-3, ts[i] - ts[i - 1]) : 0), thr = .12 * Math.max(...sp);
+    let fin = imp + 1; while (fin < n - 1 && !(sp[fin] < thr && sp[fin + 1] < thr)) fin++; fin = Math.min(n - 1, fin);
+    return { addr, top, imp, fin, ok: addr < top && top < imp && imp <= fin };
+  }
+
   function phases(S, ts) {
+    const pp = phasesPos(S, ts); if (pp && pp.ok) return pp;
     const H = S.hands, n = H.length;
     if (n < 8) return null;
     const sp = H.map((h, i) => i ? dist(h, H[i - 1]) / Math.max(1e-3, ts[i] - ts[i - 1]) : 0);
@@ -45,9 +71,12 @@
     let top = 0;
     for (let i = 0; i < imp; i++) if (H[i][1] < H[top][1]) top = i;
     // Address: walk back from the top until the hands are still.
-    let addr = top - 1;
-    while (addr > 0 && !(sp[addr] < thr && sp[addr - 1] < thr)) addr--;
-    addr = Math.max(0, addr);
+    // Address: last moment before the top when the hands were still near their low starting point.
+    let base = -1e9; for (let i = 0; i < top; i++) base = Math.max(base, H[i][1]);
+    const near = base - .15 * (base - H[top][1]);
+    let addr = 0; for (let i = top - 1; i >= 0; i--) if (H[i][1] >= near) { addr = i; break; }
+    // step back over any frames still at rest so address sits at the start of the takeaway
+    while (addr > 0 && sp[addr] < thr && H[addr][1] >= near && top - addr < 3) addr--;
     // Refine impact: first frame the hands get back to address height.
     const back = H[addr][1] - .06 * (H[addr][1] - H[top][1]);
     for (let i = top + 1; i < n; i++) if (H[i][1] >= back) { if (i <= imp + 3) imp = i; break; }
