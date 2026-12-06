@@ -69,6 +69,12 @@ header p{margin:2px 0 10px;opacity:.85;font-size:14px}
 .place svg{width:100%;max-width:300px;height:auto;border-radius:12px;background:#1d6b3e}
 .pl{margin:8px 0 0;padding-left:20px}.pl li{margin-bottom:4px}
 .big{width:100%;min-height:62px;font-size:21px;margin-top:16px;border-radius:14px}
+.pmc{margin-top:12px}
+.pmr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;margin-bottom:10px}
+.pmr b{font:700 20px "Barlow Condensed",sans-serif}.pmr .pc{font:700 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pmr .pc small{font:600 13px Inter,sans-serif;margin-left:6px}.pmr .bar2{grid-column:1/-1;height:12px;border-radius:9px;background:var(--g2);overflow:hidden}
+.pmr .bar2 i{display:block;height:100%;border-radius:9px;background:var(--mid);transition:width .5s}.pmr.top .bar2 i{background:var(--g)}
+.pmr .al{grid-column:1/-1;font-size:12px;color:var(--mut)}
 .dots{position:absolute;left:0;right:0;bottom:100px;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 1px 3px #000}
 .dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff;display:inline-block}
 body.fs{overflow:hidden}
@@ -142,6 +148,11 @@ input[type=range]{width:100%;accent-color:var(--g);height:32px}
      <p class="mut" style="margin:6px 0 0">Front camera lets you see the screen while you swing. No ball needed.</p>
      <button class="pri big" id="lgo">Start session</button>
      <p class="mut" id="lhint" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card pmc" id="pmc">
+     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="font-size:26px">Pro match</h3><span class="row seg" id="pmn"><button data-n="5">Last 5</button><button data-n="10" aria-pressed="true">10</button><button data-n="20">20</button></span></div>
+     <p class="mut" id="pmsub" style="margin:4px 0 10px"></p><div id="pmbars"></div>
+     <p class="src" style="font-size:12px;color:var(--mut);margin:8px 0 0">Based on tempo, timing and backswing length of your recent swings (live and video clips).</p>
     </div>
     <div class="stage" id="lstage">
      <video id="live" playsinline muted autoplay></video><canvas id="lcv"></canvas><div class="phase" id="lstat"></div><div class="cue" id="lcue"></div>
@@ -304,9 +315,9 @@ details ol{margin:6px 0 0;padding-left:20px}details li{margin-bottom:6px}
  </div>
 </div>
 
-<script src="analysis.js?v=20261205-1820"></script>
+<script src="analysis.js?v=20261206-0750"></script>
 <script>
-const APPV='2026-12-05 18:20';
+const APPV='2026-12-06 07:50';
 (function(){try{const el=document.getElementById('appv');if(el)el.textContent='· version '+APPV;
  if(location.protocol!=='https:'||!/github\.io$/.test(location.hostname))return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const APPV='([^']+)'/);
@@ -567,13 +578,25 @@ function speakFocus(r){if(!voice||!window.speechSynthesis)return;const m=fm(r);i
  const pm=SA.proMatch(r);talk(t+(pm?` Your swing is most like ${pm.name}.`:''),true)}
 function showResult(s){const r=s.res,m=fm(r),col=m?COL[m.score]:'var(--mut)';$('#res .box').style.setProperty('--rc',col);
  $('#rN').textContent=`Swing ${s.n} · ${focus.t}`;$('#rS').textContent=m?m.value:'–';$('#rT').textContent=focus.target;
- $('#rTip').textContent=m?fixFor(m,r):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=focus.k==='full'?'':`Overall swing score ${r.score}`;const pm=SA.proMatch(r);$('#rP').textContent=pm?`Swings like ${pm.name}`:'';
+ $('#rTip').textContent=m?fixFor(m,r):'Couldn’t measure that — keep your whole body in view';$('#rO').textContent=focus.k==='full'?'':`Overall swing score ${r.score}`;const pm=SA.proMatch(r);const rt=pmAvg(pmRecent(PMN));$('#rP').textContent=pm?`Swings like ${pm.name}${rt.n>1?` \u00b7 last ${rt.n}: ${rt.rows[0].name} ${rt.rows[0].pct}%`:''}`:'';
  sess.push(m?m.score:-1);renderDots();
  $('#res').classList.add('on');clearTimeout(resT);resT=setTimeout(()=>$('#res').classList.remove('on'),6000)}
 function renderDots(){const ok=sess.filter(x=>x===2).length,c=['var(--bad)','var(--mid)','var(--ok)'];
  $('#dots').innerHTML=sess.length?sess.slice(-12).map(x=>`<i style="background:${x<0?'transparent':c[x]}"></i>`).join('')+`<span>&nbsp;${ok} of ${sess.length} on target</span>`:'';
  const cnt={};swings.forEach(o=>{const m=SA.proMatch(o.res);if(m)cnt[m.name]=(cnt[m.name]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
  $('#lsumt').textContent=sess.length?`${focus.t}: ${ok} of ${sess.length} swings on target.${top?` Most of your swings looked like ${top[0]} (${top[1]} of ${swings.length}).`:''}`:''}
+let PMN=+store.get('swinglab.pmn',10);
+function pmRecent(n){const seen=new Set(),out=[];swings.forEach(o=>{if(o.res&&!o.res.error){out.push({d:o.date||0,r:o.res});seen.add(o.date)}});
+ LIB.forEach(o=>{if(!seen.has(o.date))out.push({d:o.date,r:o.res})});return out.sort((a,b)=>b.d-a.d).slice(0,n).map(x=>x.r)}
+function pmAvg(list){const acc={};let n=0;list.forEach(r=>{const sc=SA.proScores(r);if(!sc)return;n++;sc.forEach(x=>{(acc[x.name]=acc[x.name]||{...x,sum:0}).sum+=x.sim})});
+ return{n,rows:Object.values(acc).map(x=>({name:x.name,also:x.also,style:x.style,pct:Math.round(x.sum/n)})).sort((a,b)=>b.pct-a.pct)}}
+function renderPM(){const el=$('#pmbars');if(!el)return;const now=pmRecent(PMN),cur=pmAvg(now);
+ if(!cur.n){$('#pmsub').textContent='Make a few swings and your closest pros appear here.';el.innerHTML='';return}
+ const prev=pmAvg(pmRecent(PMN+1).slice(1,PMN+1)),pv={};if(prev.n&&now.length>1)prev.rows.forEach(x=>pv[x.name]=x.pct);
+ $('#pmsub').textContent=`Your last ${cur.n} swing${cur.n>1?'s':''} look most like ${cur.rows[0].name}.`;
+ el.innerHTML=cur.rows.slice(0,5).map((x,i)=>{const dl=pv[x.name]!=null?x.pct-pv[x.name]:0;
+  return`<div class="pmr${i?'':' top'}"><b>${i+1}. ${esc(x.name)}</b><span class="pc">${x.pct}%${dl?`<small style="color:${dl>0?'var(--ok)':'var(--bad)'}">${dl>0?'▲':'▼'}${Math.abs(dl)}</small>`:''}</span><div class="bar2"><i style="width:${x.pct}%"></i></div>${i===0?`<span class="al">${esc(x.style)}${x.also?' · same group: '+esc(x.also):''}</span>`:''}</div>`}).join('')}
+$$('#pmn button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.n===PMN);b.onclick=()=>{PMN=+b.dataset.n;store.set('swinglab.pmn',PMN);$$('#pmn button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderPM()}});
 const FOCUS=[
  {k:'full',t:'Full swing',d:'Every check, every swing',area:'all',view:null,ids:[],target:'Score out of 100 · all checks',fix:()=>''},
  {k:'tempo',t:'Tempo',d:'Smooth 3 : 1 rhythm',area:'tempo',view:null,ids:['tempo'],target:'Target 2.5–3.6 : 1',fix:m=>parseFloat(m.value)<2.5?'Slower back, smooth from the top':'Start down a touch sooner'},
@@ -673,7 +696,7 @@ function finish(t0,t1){const fr=buf.filter(f=>f.t>=t0&&f.t<=t1);if(fr.length<10)
  fr.forEach(f=>f.keep=true);cycleSaid={};
  const s={n:++swingN,fr,F,res:r,mk:{}};KEYS.forEach(([q])=>s.mk[q]=liveSnap(fr,r.P,r.ph[q]));
  s.vw=lv.videoWidth;s.vh=lv.videoHeight;s.mir=camFace==='user';s.focus=focus;
- encodeSave(s,fr,{date:Date.now(),source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F});
+ s.date=Date.now();encodeSave(s,fr,{date:s.date,source:'live',focusT:focus.t,hand:opts.hand,view:focus.view||opts.view,vw:s.vw,vh:s.vh,mir:s.mir,F:s.F});
  swings.unshift(s);if(swings.length>25){const o=swings.pop();o.fr=null;freeImgs(o)}
  loadSwing(s);speakFocus(r);showResult(s);const t=r.metrics.find(m=>m.id==='tempo');cue(`Score ${r.score}${t?' · tempo '+t.value:''}`,r.score>=70,4000);
  $('#lrep').disabled=false;lstat('Take your address for the next one')}
@@ -695,8 +718,8 @@ async function encodeSave(s,fr,meta){await idle(400);
  for(const f of fr){while(LS.m==='swing')await idle(200);await new Promise(res=>{try{f.c.toBlob(b=>{f.blob=b;res()},'image/jpeg',.8)}catch(e){res()}});await idle(30)}
  fr.forEach(release);if(fr.every(f=>f.blob))saveSwing(Object.assign(meta,{blobs:fr.map(f=>f.blob)}))}
 async function addSaved(o){try{const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);const keys=await DB.run('readonly',st=>st.getAllKeys());
- if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}libDirty=true;if(!$('#p-compare').hidden)renderLib()}catch(e){}}
-function loadSwing(s){cur=s;res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
+ if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}libDirty=true;renderPM();if(!$('#p-compare').hidden)renderLib()}catch(e){}}
+function loadSwing(s){cur=s;setTimeout(renderPM,0);res=s.res;frames=s.F;over={};KEYS.forEach(([q])=>MK[q]={img:s.mk[q]});renderAll();renderHist()}
 function renderHist(){$('#lhist').innerHTML=swings.map((s,i)=>`<button data-h="${i}" aria-pressed="${s===cur}"><span class="mut">Swing ${s.n}</span><b>${s.res.score}</b><span class="mut">${esc((s.res.metrics.find(m=>m.id==='tempo')||{}).value||'')}</span><span class="mut">${esc((SA.proMatch(s.res)||{}).name||'')}</span></button>`).join('');
  $$('#lhist [data-h]').forEach(b=>b.onclick=()=>{loadSwing(swings[+b.dataset.h]);$('#lrep').disabled=!cur.fr;openReview(cur)})}
 function speak(r){if(!voice||!window.speechSynthesis)return;const bad=r.metrics.filter(m=>m.score===0&&areas.has(m.area)),t=r.metrics.find(m=>m.id==='tempo');
@@ -784,10 +807,10 @@ const DB={p:null,open(){if(!window.indexedDB)return Promise.reject(new Error('no
  add(o){return this.run('readwrite',st=>st.add(o))},all(){return this.run('readonly',st=>st.getAll())},del(id){return this.run('readwrite',st=>st.delete(id))}};
 let LIB=[],libDirty=true;
 function libObj(o){const res=SA.run(o.F,{hand:o.hand,view:o.view});return Object.assign(o,{res,n:o.id,fr:o.blobs.map(b=>({blob:b}))})}
-async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}libDirty=true;if(!$('#p-compare').hidden)renderLib()}
+async function loadLib(){try{const all=await DB.all();LIB=all.sort((a,b)=>b.date-a.date).map(libObj).filter(o=>!o.res.error)}catch(e){LIB=[]}libDirty=true;renderPM();if(!$('#p-compare').hidden)renderLib()}
 async function saveSwing(o){try{const id=await DB.add(o);o.id=id;const lo=libObj(o);if(!lo.res.error)LIB.unshift(lo);
   const keys=await DB.run('readonly',st=>st.getAllKeys());if(keys&&keys.length>40){const drop=keys.sort((a,b)=>a-b).slice(0,keys.length-40);for(const k of drop)await DB.del(k);LIB=LIB.filter(x=>!drop.includes(x.id))}
-  libDirty=true;if(!$('#p-compare').hidden)renderLib()}catch(e){}}
+  libDirty=true;renderPM();if(!$('#p-compare').hidden)renderLib()}catch(e){}}
 function fmtDate(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
 function libLabel(o){return`${fmtDate(o.date)} · ${o.source==='clip'?'Video clip':'Live'} · ${o.res.score}`}
 let delArm=null;

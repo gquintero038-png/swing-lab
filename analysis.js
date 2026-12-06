@@ -194,7 +194,13 @@
     return { name: best.p.name, also: best.p.also, sim, why, rows, len, runnerUp: sc[1].p.name };
   }
   const grip = p => { const w = mid(p[15], p[16]); if (p[19] && p[20] && p[19][2] > .3 && p[20][2] > .3) { const f = mid(p[19], p[20]); return [(w[0] + f[0]) / 2, (w[1] + f[1]) / 2]; } return w; };
-  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, PROS, grip };
+  function proScores(res) {
+    if (!res || res.error || !res.tB) return null;
+    const len = res.hh < 15 ? 'short' : res.hh > 85 ? 'long' : 'full';
+    return PROS.map(p => { let d = Math.abs(res.tB - p.tB) / .1 + Math.abs(res.ratio - p.r) / .5; if (p.len !== len) d += (p.len === 'full' || len === 'full') ? 1.6 : 3;
+      return { name: p.name, also: p.also, style: p.style, sim: Math.max(1, Math.round(100 * Math.exp(-d / 4))) }; });
+  }
+  root.SwingAnalysis = { run, phases, fill, series, ang3, proMatch, proScores, PROS, grip };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Club shaft finder: searches rays out from the hands for a thin straight line.
